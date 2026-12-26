@@ -15,6 +15,10 @@ test('passwords with symbols work, whether or not they were encoded', () => {
   }
 })
 
+test('a partly encoded password keeps its codes', () => {
+  assert.equal(decodeURIComponent(parseAddress(address('a%23b^c:d')).password), 'a#b^c:d')
+})
+
 test('only sslmode is kept from the parameters', () => {
   assert.equal(parseAddress(address('x') + '?sslmode=require&supa=base-pooler.x').search, '?sslmode=require')
 })

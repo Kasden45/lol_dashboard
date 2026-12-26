@@ -12,7 +12,9 @@ export function parseAddress(address: string): URL {
   if (!parts) throw new Error('DATABASE_URL should look like postgresql://user:password@host:6543/postgres')
   const [, start, password, end] = parts
   if (/^\[.*\]$/.test(password)) throw new Error('DATABASE_URL has square brackets where the database password goes. Replace them and the text inside')
-  const encoded = /^(?:[\w.~!$&'()*+,;=-]|%[0-9a-f]{2})*$/i.test(password) ? password : encodeURIComponent(password)
+  // A password whose every % starts a code such as %23 was encoded, perhaps only in part. Otherwise % is a symbol like any other.
+  const wasEncoded = !/%(?![0-9a-f]{2})/i.test(password)
+  const encoded = wasEncoded ? password.replace(/[^%]+/g, encodeURIComponent) : encodeURIComponent(password)
   const fixed = `${start}:${encoded}@${end}`
   if (!URL.canParse(fixed)) throw new Error('DATABASE_URL has an invalid host or port after the password')
   const url = new URL(fixed)
