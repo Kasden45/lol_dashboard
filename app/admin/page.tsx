@@ -1,5 +1,6 @@
 import { requireAdmin } from '../../lib/access.ts'
 import { readNewFields, readPlayerStatus, readSeasons, type PlayerStatus } from '../../lib/admin.ts'
+import { hasBackupStore, readBackupState } from '../../lib/backup.ts'
 import { db } from '../../lib/db.ts'
 import { readStats, TIME_ZONE } from '../../lib/games.ts'
 import { canTotal, isWorkedOut } from '../../lib/stats.ts'
@@ -33,6 +34,7 @@ export default async function Admin({ searchParams }: { searchParams: Search }) 
   const [titles, ideas, voting, current, next] = await Promise.all([
     readTitles(sql), readIdeas(sql), votingIsOn(sql), readChallenge(sql, thisWeek), readChallenge(sql, nextWeek),
   ])
+  const backup = await readBackupState(sql)
   const options = stats.map((stat) => <option key={stat.field} value={stat.field}>{stat.label}</option>)
   const totals = stats.filter(canTotal).map((stat) => <option key={stat.field} value={stat.field}>{stat.label}</option>)
   const titleFields = (title?: Title) => (
@@ -201,6 +203,14 @@ export default async function Admin({ searchParams }: { searchParams: Search }) 
           {seasons.map((season) => (
             <div key={season.name} className="entry"><strong>{season.name}</strong><span className="quiet">Starts {day(new Date(season.day))}</span></div>
           ))}
+        </section>
+        <section className="panel">
+          <h2>LP backup</h2>
+          <p>Riot doesn’t provide past LP, so the site saves a copy of it every week.</p>
+          {!hasBackupStore() ? <p className="problem">Copies aren’t being saved yet. Connect a private Blob store to this project in Vercel, then redeploy.</p>
+            : backup.error ? <p className="problem">The last copy failed: {backup.error}. The site tries again every hour.</p>
+            : !backup.saved && <p>The first copy is saved within 10 minutes.</p>}
+          {backup.saved && <p>Last copy: {day(backup.saved)}.</p>}
         </section>
       </main>
     </>

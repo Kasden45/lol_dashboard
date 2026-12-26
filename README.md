@@ -44,6 +44,8 @@ npm run dev
 
 ## Back up LP
 
-`npm run --silent export-lp > lp.sql` writes the LP history as SQL. Paste it into Supabase's SQL editor to restore it.
+Riot can't provide past LP, so the site saves a copy every week. This needs a **private** Blob store connected to the project in Vercel (Storage, Create, Blob). The copies are in its `lp-history` folder, and the admin panel shows when the last one was saved.
+
+To restore one, download it and paste it into Supabase's SQL editor. Readings that already exist are skipped. `npm run --silent export-lp > lp.sql` makes the same file by hand.
 
 2KPI isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games.

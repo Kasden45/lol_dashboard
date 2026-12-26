@@ -1,4 +1,6 @@
+import { put } from '@vercel/blob'
 import { after } from 'next/server'
+import { backUpLp, hasBackupStore } from '../../../lib/backup.ts'
 import { db } from '../../../lib/db.ts'
 import { Riot } from '../../../lib/riot.ts'
 import { update } from '../../../lib/update.ts'
@@ -14,6 +16,9 @@ export async function POST(request: Request) {
   after(async () => {
     const summary = await update(db(), new Riot(process.env.RIOT_API_KEY, deadline))
     console.log('Update:', JSON.stringify(summary ?? 'another update is still running'))
+    if (summary && hasBackupStore()) {
+      await backUpLp(db(), (name, content) => put(name, content, { access: 'private', allowOverwrite: true, contentType: 'text/plain; charset=utf-8' }))
+    }
   })
   return Response.json({ started: true }, { status: 202 })
 }
