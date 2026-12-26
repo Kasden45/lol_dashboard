@@ -23,15 +23,19 @@ export function parseAddress(address: string): URL {
   return url
 }
 
-export function connect(connectionString = process.env.DATABASE_URL || process.env.POSTGRES_URL): Sql {
+export function connect(connectionString = process.env.DATABASE_URL || process.env.POSTGRES_URL, options: { query_timeout?: number } = {}): Sql {
   if (!connectionString) throw new Error('Set DATABASE_URL or POSTGRES_URL')
-  // Supabase's connection pooler does not keep prepared statements.
-  return postgres(parseAddress(connectionString).toString(), { prepare: false, max: 3, idle_timeout: 20, onnotice: () => {} })
+  // Supabase's connection pooler does not keep prepared statements. When a connection gets a second query before
+  // the first is answered, the pooler can lose the answers and the page hangs, so max_pipeline must stay 1.
+  return postgres(parseAddress(connectionString).toString(), {
+    prepare: false, max_pipeline: 1, max: 5, idle_timeout: 20, onnotice: () => {}, ...options,
+  })
 }
 
 let shared: Sql | undefined
 
 /** The connection pool that all requests to one server share. */
 export function db(): Sql {
-  return (shared ??= connect())
+  // A page should show an error rather than wait for an answer that never comes.
+  return (shared ??= connect(undefined, { query_timeout: 30 }))
 }
