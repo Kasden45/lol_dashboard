@@ -1,0 +1,73 @@
+import type { Sql } from './db.ts'
+import type { Filters } from './filters.ts'
+import { FIELDS, type Line, type Lp, type Player, type Values } from './stats.ts'
+
+export const TIME_ZONE = 'Europe/Warsaw'
+
+export type Range = { from: Date; to: Date; name: string; hasEarlier: boolean }
+
+const formatDay = (date: Date) => date.toLocaleDateString('en-GB', { timeZone: TIME_ZONE, day: 'numeric', month: 'long' })
+
+/** The dates of a week (Monday to Sunday), month or season on the EUNE server's clock. */
+export async function readRange(sql: Sql, { period, back }: Pick<Filters, 'period' | 'back'>, now = new Date()): Promise<Range> {
+  const [{ oldest }] = await sql`select min(ended_at) as oldest from lol.matches`
+  let range: { from: Date; to: Date; name: string }
+  if (period === 'season') {
+    const seasons = await sql<{ name: string; starts_at: Date }[]>`select name, starts_at from lol.seasons where starts_at <= ${now} order by starts_at desc`
+    const index = Math.min(back, seasons.length - 1)
+    range = { from: seasons[index].starts_at, to: seasons[index - 1]?.starts_at ?? now, name: `season ${seasons[index].name}` }
+  } else {
+    const [row] = await sql<{ from: Date; to: Date }[]>`
+      select start at time zone ${TIME_ZONE} as "from", (start + ${`1 ${period}`}::text::interval) at time zone ${TIME_ZONE} as "to"
+      from (select date_trunc(${period}, ${now}::timestamptz at time zone ${TIME_ZONE}) - ${`${back} ${period}`}::text::interval as start) t`
+    const lastDay = new Date(row.to.getTime() - 1)
+    const name = back === 0 ? `this ${period}`
+      : back === 1 ? `last ${period}`
+      : period === 'month' ? row.from.toLocaleDateString('en-GB', { timeZone: TIME_ZONE, month: 'long', year: 'numeric' })
+      : `${formatDay(row.from)} to ${formatDay(lastDay)}`
+    range = { ...row, name }
+  }
+  return { ...range, hasEarlier: oldest !== null && oldest < range.from }
+}
+
+export async function readPlayers(sql: Sql): Promise<Player[]> {
+  const rows = await sql`select id, game_name, tag_line, kind from lol.players order by kind desc, lower(game_name)`
+  return rows.map((row) => ({ id: row.id, name: row.game_name, tag: row.tag_line, friend: row.kind === 'friend' }))
+}
+
+const columns = (challenges: boolean) =>
+  Object.keys(FIELDS).filter((field) => FIELDS[field] === challenges).map((field) => `"${field}" float8`).join(', ')
+
+/** Everyone's games in a period, newest first. Remakes don't count. */
+export async function readLines(sql: Sql, range: Range, filters: Pick<Filters, 'queue' | 'games'>): Promise<Line[]> {
+  const rows = await sql`
+    select m.id, m.queue_id, m.ended_at, p.player_id, p.team_id, p.win, l.lp_change,
+      d."championName" as champion, d."teamPosition" as position, to_jsonb(d) - 'challenges' || coalesce(to_jsonb(c), '{}') as values,
+      count(*) over (partition by p.match_id, p.team_id)::int as "group"
+    from lol.matches m
+    join lol.player_matches p on p.match_id = m.id
+    cross join lateral jsonb_to_record(p.data) as d(${sql.unsafe(columns(false))}, "championName" text, "teamPosition" text, challenges jsonb)
+    left join lateral jsonb_to_record(d.challenges) as c(${sql.unsafe(columns(true))}) on true
+    left join lol.lp_changes l on l.match_id = p.match_id and l.player_id = p.player_id
+    where m.ended_at >= ${range.from} and m.ended_at < ${range.to} and not m.remake
+      and ${filters.queue ? sql`m.queue_id = ${filters.queue}` : sql`true`}
+    order by m.ended_at desc`
+  const smallest = { all: 1, together: 2, five: 5 }[filters.games]
+  return rows.filter((row) => row.group >= smallest).map((row) => ({
+    matchId: row.id, queueId: row.queue_id, endedAt: row.ended_at, playerId: row.player_id, teamId: row.team_id, win: row.win,
+    lp: row.lp_change, champion: row.champion, position: row.position, values: row.values as Values, group: row.group,
+  }))
+}
+
+/** LP won and lost per player on one ladder. Several games between two readings count as one change. */
+export async function readLp(sql: Sql, range: Range, ladder: string): Promise<{ byPlayer: Map<number, Lp>; since: Date | null }> {
+  const rows = await sql`
+    select player_id, sum(lp_change)::int as change,
+      coalesce(sum(lp_change) filter (where lp_change > 0), 0)::int as gained,
+      coalesce(-sum(lp_change) filter (where lp_change < 0), 0)::int as lost
+    from lol.lp_changes
+    where queue_type = ${ladder} and read_at >= ${range.from} and read_at < ${range.to} and lp_change is not null
+    group by player_id`
+  const [{ since }] = await sql`select min(read_at) as since from lol.rank_readings`
+  return { byPlayer: new Map(rows.map((row) => [row.player_id, { change: row.change, gained: row.gained, lost: row.lost }])), since }
+}
