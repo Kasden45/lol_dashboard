@@ -13,13 +13,18 @@ export type Filters = {
   /** A stat's field, or 'lp'. The page checks that the stat is shown. */
   sort: string
   reverse: boolean
+  /** The player whose page is open, or the left one in a comparison. */
+  player: number | null
+  rival: number | null
 }
 export type Search = Record<string, string | string[] | undefined>
 
-const DEFAULTS: Filters = { period: 'week', back: 0, games: 'all', queue: null, who: 'everyone', total: false, sort: 'lp', reverse: false }
+const DEFAULTS: Filters = { period: 'week', back: 0, games: 'all', queue: null, who: 'everyone', total: false, sort: 'lp', reverse: false, player: null, rival: null }
 
 const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
   allowed.includes(value as T) ? (value as T) : fallback
+
+const readId = (value: unknown) => (typeof value === 'string' && /^[1-9]\d{0,8}$/.test(value) ? Number(value) : null)
 
 /** Reads the filters from a page address. Anything unknown falls back to the default. */
 export function readFilters(search: Search): Filters {
@@ -33,6 +38,8 @@ export function readFilters(search: Search): Filters {
     total: search.total === 'true',
     sort: typeof search.sort === 'string' && /^\w{1,80}$/.test(search.sort) ? search.sort : DEFAULTS.sort,
     reverse: search.reverse === 'true',
+    player: readId(search.player),
+    rival: readId(search.rival),
   }
 }
 

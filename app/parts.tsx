@@ -3,7 +3,7 @@ import { filterLink, readFilters, type Filters } from '../lib/filters.ts'
 import type { Range } from '../lib/games.ts'
 import { QUEUES } from '../lib/riot.ts'
 
-const PAGES = [['/', 'Leaderboard'], ['/together', 'Together'], ['/challenge', 'Weekly challenge'], ['/admin', 'Admin']] as const
+const PAGES = [['/', 'Leaderboard'], ['/together', 'Together'], ['/player', 'Players'], ['/duel', 'Head-to-head'], ['/challenge', 'Weekly challenge'], ['/admin', 'Admin']] as const
 
 export type Path = (typeof PAGES)[number][0]
 
@@ -14,7 +14,7 @@ export function Header({ path, filters = readFilters({}) }: { path: Path; filter
         <span className="brand">2KPI</span>
         <nav className="choices" aria-label="Pages">
           {PAGES.map(([page, label]) => (
-            <Link key={page} href={page === '/' || page === '/together' ? filterLink(page, filters, {}) : page} prefetch={false} aria-current={page === path ? 'page' : undefined}>{label}</Link>
+            <Link key={page} href={page === '/challenge' || page === '/admin' ? page : filterLink(page, filters, {})} prefetch={false} aria-current={page === path ? 'page' : undefined}>{label}</Link>
           ))}
         </nav>
       </div>
@@ -43,8 +43,8 @@ export function FilterBar({ path, filters, range }: { path: Path; filters: Filte
         {step('Later', filters.back - 1, filters.back > 0)}
       </div>
       <div className="choices" role="group" aria-label="Games">
-        {path === '/' && choice('All games', { games: 'all' })}
-        {path === '/' ? choice('Played together', { games: 'together' }) : choice('Everyone together', { games: 'all' })}
+        {path !== '/together' && choice('All games', { games: 'all' })}
+        {path !== '/together' ? choice('Played together', { games: 'together' }) : choice('Everyone together', { games: 'all' })}
         {choice('Full five', { games: 'five' })}
       </div>
       <div className="choices" role="group" aria-label="Queue">

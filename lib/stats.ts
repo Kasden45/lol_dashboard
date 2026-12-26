@@ -119,3 +119,33 @@ export function tally(games: { win: boolean }[]): Tally {
   const won = games.filter((game) => game.win).length
   return { games: games.length, won, lost: games.length - won, rate: games.length ? (won / games.length) * 100 : null }
 }
+
+export type Standing = { stat: Stat; value: number; place: number; of: number; others: { player: Player; value: number }[] }
+
+/** How one player compares with everyone who has enough games, stat by stat. Averages per game. */
+export function standings(player: Player, players: Player[], lines: Line[], stats: Stat[]): Standing[] {
+  const groups = players.map((one) => ({ player: one, mine: lines.filter((line) => line.playerId === one.id) }))
+    .filter((group) => group.player.id === player.id || group.mine.length >= MIN_GAMES)
+  return stats.flatMap((stat): Standing[] => {
+    const known = groups.flatMap((group) => {
+      const value = statValue(stat, group.mine, false)
+      return value === null ? [] : [{ player: group.player, value }]
+    })
+    const own = known.find((one) => one.player.id === player.id)
+    if (!own) return []
+    const better = known.filter((one) => (stat.low ? one.value < own.value : one.value > own.value)).length
+    return [{ stat, value: own.value, place: better + 1, of: known.length, others: known.filter((one) => one !== own) }]
+  })
+}
+
+export type DuelRow = { label: string; a: string; b: string; sizeA: number; sizeB: number; winner: 'a' | 'b' | null }
+
+/** One row of a comparison. Values that read the same are a tie, however small the difference behind them. */
+export function duelRow(label: string, a: number, b: number, low: boolean, format: (value: number) => string): DuelRow {
+  const [textA, textB] = [format(a), format(b)]
+  const largest = Math.max(Math.abs(a), Math.abs(b)) || 1
+  return {
+    label, a: textA, b: textB, sizeA: (Math.max(0, a) / largest) * 100, sizeB: (Math.max(0, b) / largest) * 100,
+    winner: textA === textB ? null : (low ? a < b : a > b) ? 'a' : 'b',
+  }
+}

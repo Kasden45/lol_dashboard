@@ -84,3 +84,22 @@ export async function readLp(sql: Sql, range: Range, ladder: string): Promise<{ 
   const [{ since }] = await sql`select min(read_at) as since from lol.rank_readings`
   return { byPlayer: new Map(rows.map((row) => [row.player_id, { change: row.change, gained: row.gained, lost: row.lost }])), since }
 }
+
+export type LpChange = { readAt: Date; change: number; games: number }
+
+/** One player's LP changes on a ladder, oldest first. */
+export async function readLpChanges(sql: Sql, range: Range, playerId: number, ladder: string): Promise<LpChange[]> {
+  return sql<LpChange[]>`
+    select read_at as "readAt", lp_change as change, games from lol.lp_changes
+    where player_id = ${playerId} and queue_type = ${ladder} and read_at >= ${range.from} and read_at < ${range.to} and lp_change is not null
+    order by read_at`
+}
+
+export type Rank = { ladder: string; tier: string; division: string; lp: number; wins: number; losses: number }
+
+/** A player's latest known rank on each ladder. */
+export async function readRanks(sql: Sql, playerId: number): Promise<Rank[]> {
+  return sql<Rank[]>`
+    select distinct on (queue_type) queue_type as ladder, tier, division, lp, wins, losses
+    from lol.rank_readings where player_id = ${playerId} order by queue_type, read_at desc`
+}

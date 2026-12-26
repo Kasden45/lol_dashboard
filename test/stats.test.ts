@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { filterLink, readFilters } from '../lib/filters.ts'
-import { formatStat, leaderboard, statValue, tally, teamGames, type Line, type Player, type Stat } from '../lib/stats.ts'
+import { duelRow, formatStat, leaderboard, standings, statValue, tally, teamGames, type Line, type Player, type Stat } from '../lib/stats.ts'
 
 const player = (id: number): Player => ({ id, name: `P${id}`, tag: 'EUNE', friend: false })
 const stat = (field: string, extra: Partial<Stat> = {}): Stat => ({ field, label: field, what: '', inChallenges: true, style: 'count', low: false, shown: true, ...extra })
@@ -58,4 +58,19 @@ test('minutes, percentages and rare counts are shown in a readable way', () => {
   assert.equal(show(stat('kp', { style: 'percent' }), true), '46%')
   assert.equal(show(stat('steals'), false), '0.33')
   assert.equal(show(stat('steals'), true), '1')
+})
+
+test('a player is placed among those with enough games, and fewest deaths is first', () => {
+  const lines = [...five(1, { deaths: 4, soloKills: 1 }), ...five(2, { deaths: 2, soloKills: 3 }), line(3, 1, true, { deaths: 0, soloKills: 9 })]
+  const places = standings(player(1), [1, 2, 3].map(player), lines, STATS).map((one) => [one.stat.field, one.place, one.of])
+  assert.deepEqual(places, [['soloKills', 2, 2], ['deaths', 2, 2]])
+  assert.equal(standings(player(3), [1, 2, 3].map(player), lines, STATS)[1].place, 1)
+})
+
+test('a duel goes to the better value, and values that read the same are a tie', () => {
+  const show = (value: number) => value.toFixed(1)
+  assert.equal(duelRow('x', 2, 1, false, show).winner, 'a')
+  assert.equal(duelRow('deaths', 2, 1, true, show).winner, 'b')
+  assert.equal(duelRow('x', 1.01, 1.02, false, show).winner, null)
+  assert.deepEqual([duelRow('lp', -20, 10, false, show).sizeA, duelRow('lp', -20, 10, false, show).sizeB], [0, 50])
 })
