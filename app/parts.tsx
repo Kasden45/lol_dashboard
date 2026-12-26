@@ -1,20 +1,20 @@
 import Link from 'next/link'
-import { filterLink, type Filters } from '../lib/filters.ts'
+import { filterLink, readFilters, type Filters } from '../lib/filters.ts'
 import type { Range } from '../lib/games.ts'
 import { QUEUES } from '../lib/riot.ts'
 
-const PAGES = [['/', 'Leaderboard'], ['/together', 'Together']] as const
+const PAGES = [['/', 'Leaderboard'], ['/together', 'Together'], ['/admin', 'Admin']] as const
 
 export type Path = (typeof PAGES)[number][0]
 
-export function Header({ path, filters }: { path: Path; filters: Filters }) {
+export function Header({ path, filters = readFilters({}) }: { path: Path; filters?: Filters }) {
   return (
     <header className="top">
       <div>
         <span className="brand">2KPI</span>
         <nav className="choices" aria-label="Pages">
           {PAGES.map(([page, label]) => (
-            <Link key={page} href={filterLink(page, filters, {})} prefetch={false} aria-current={page === path ? 'page' : undefined}>{label}</Link>
+            <Link key={page} href={page === '/admin' ? page : filterLink(page, filters, {})} prefetch={false} aria-current={page === path ? 'page' : undefined}>{label}</Link>
           ))}
         </nav>
       </div>

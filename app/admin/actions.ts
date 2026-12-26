@@ -1,0 +1,74 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
+import { requireAdmin } from '../../lib/access.ts'
+import { addPlayer, addStat, Problem, removePlayer, saveSeason, saveStat } from '../../lib/admin.ts'
+import { db } from '../../lib/db.ts'
+import { Riot } from '../../lib/riot.ts'
+import type { Stat } from '../../lib/stats.ts'
+
+/** Runs an admin change, then shows the page again with what happened. */
+async function change(section: string, work: () => Promise<string | void>) {
+  await requireAdmin()
+  let message = 'Saved.'
+  let failed = false
+  try {
+    message = (await work()) ?? message
+  } catch (error) {
+    if (!(error instanceof Problem)) throw error
+    message = error.message
+    failed = true
+  }
+  revalidatePath('/', 'layout')
+  redirect(`/admin?${new URLSearchParams({ section, message, ...(failed && { failed: '1' }) })}#${section}`)
+}
+
+const text = (form: FormData, name: string) => String(form.get(name) ?? '')
+
+export async function addPlayerAction(form: FormData) {
+  await change('players', () =>
+    addPlayer(db(), new Riot(process.env.RIOT_API_KEY, Date.now() + 20_000), text(form, 'riotId'), text(form, 'kind') === 'roster' ? 'roster' : 'friend'))
+}
+
+export async function relabelAction(form: FormData) {
+  await change('players', async () => {
+    await db()`update lol.players set kind = ${text(form, 'kind') === 'roster' ? 'roster' : 'friend'} where id = ${Number(text(form, 'id'))}`
+  })
+}
+
+export async function retryAction(form: FormData) {
+  await change('players', async () => {
+    await db()`update lol.pending_matches set retry_at = now(), attempts = 0 where retry_at is null and player_id = ${Number(text(form, 'id'))}`
+    return 'The failed games will be tried again within 10 minutes.'
+  })
+}
+
+export async function removeAction(form: FormData) {
+  await change('players', async () => {
+    await removePlayer(db(), Number(text(form, 'id')))
+    return 'Removed the player.'
+  })
+}
+
+export async function saveStatAction(form: FormData) {
+  await change('stats', () => {
+    const style = text(form, 'style')
+    return saveStat(db(), {
+      field: text(form, 'field'), label: text(form, 'label'), what: text(form, 'what'),
+      low: form.has('low'), shown: form.has('shown'),
+      style: (['count', 'minutes', 'rate', 'percent'].includes(style) ? style : 'count') as Stat['style'],
+    })
+  })
+}
+
+export async function addStatAction(form: FormData) {
+  await change('stats', async () => {
+    await addStat(db(), text(form, 'field'))
+    return 'Added the stat to the leaderboard. It’s at the bottom of the list, where you can rename it.'
+  })
+}
+
+export async function saveSeasonAction(form: FormData) {
+  await change('seasons', () => saveSeason(db(), text(form, 'name'), text(form, 'day')))
+}
