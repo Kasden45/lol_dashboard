@@ -78,7 +78,7 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
                         <div className="who">
                           <span className="place">{row.place ?? '–'}</span>
                           <span>
-                            {row.player.name}
+                            <Link href={filterLink('/player', filters, { player: row.player.id })} prefetch={false}>{row.player.name}</Link>
                             <small>{[row.player.friend && 'Friend', row.lines.length > 0 && role, row.lines.length ? games : row.player.friend ? 'no games here' : 'No games here'].filter(Boolean).join(', ')}</small>
                           </span>
                         </div>
@@ -113,7 +113,7 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
             </table>
           </div>
           <p className="note">
-            Select a column to rank by it, and again to turn the order around. Averages rank players with at least {MIN_GAMES} games.{' '}
+            Select a column to rank by it, and again to turn the order around. Select a name to open that player. Averages rank players with at least {MIN_GAMES} games.{' '}
             {showLp
               ? `LP here is ${lpQueue.name} only, since each queue has its own ladder. ${lp?.since
                 ? `It counts from ${lp.since.toLocaleDateString('en-GB', { timeZone: TIME_ZONE, day: 'numeric', month: 'long', year: 'numeric' })}, because Riot doesn’t provide past LP.`
