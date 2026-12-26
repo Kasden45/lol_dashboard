@@ -53,7 +53,7 @@ export function statValue(stat: Stat, lines: Line[], total: boolean): number | n
 
 export function formatStat(stat: Stat, value: number, total: boolean): string {
   if (stat.style === 'percent') return `${Math.round(value)}%`
-  if ((total && canTotal(stat)) || Math.abs(value) >= 100) return String(Math.round(value))
+  if (value === 0 || (total && canTotal(stat)) || Math.abs(value) >= 100) return String(Math.round(value))
   // Rare things, such as stolen buffs, need the second decimal to tell players apart.
   return value.toFixed(stat.style === 'count' && Math.abs(value) < 1 ? 2 : 1)
 }

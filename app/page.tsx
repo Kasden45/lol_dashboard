@@ -5,6 +5,7 @@ import { filterLink, readFilters, type Search } from '../lib/filters.ts'
 import { readLines, readLp, readPlayers, readRange, readStats, TIME_ZONE } from '../lib/games.ts'
 import { QUEUES } from '../lib/riot.ts'
 import { formatStat, isWorkedOut, leaderboard, MIN_GAMES, type Row } from '../lib/stats.ts'
+import { challengeRule, readWeek } from '../lib/weekly.ts'
 import { FilterBar, Header, Result, signed } from './parts.tsx'
 
 const ROLES: Record<string, string> = { TOP: 'Top', JUNGLE: 'Jungle', MIDDLE: 'Mid', BOTTOM: 'Bot', UTILITY: 'Support' }
@@ -25,10 +26,11 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
   const showLp = lpQueue.ladder !== null && filters.games === 'all'
   const [range, saved] = await Promise.all([readRange(sql, filters), readStats(sql)])
   const stats = saved.filter((stat) => stat.shown)
-  const [players, lines, lp] = await Promise.all([
+  const [players, lines, lp, week] = await Promise.all([
     readPlayers(sql),
     readLines(sql, range, filters, stats),
     showLp ? readLp(sql, range, lpQueue.ladder!) : null,
+    readWeek(sql, 0),
   ])
   const known = stats.some((stat) => stat.field === filters.sort)
   const sort = known ? filters.sort : showLp ? 'lp' : stats[0]?.field ?? 'lp'
@@ -54,7 +56,8 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
       <main>
         <h1>{headline}</h1>
         <FilterBar path="/" filters={filters} range={range} />
-        <section className="panel table" aria-label="Leaderboard">
+        <div className="columns">
+        <section className="panel table board" aria-label="Leaderboard">
           <div className="scroll">
             <table style={{ minWidth: 340 + stats.length * 76 }}>
               <thead>
@@ -76,7 +79,7 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
                           <span className="place">{row.place ?? '–'}</span>
                           <span>
                             {row.player.name}
-                            <small>{[row.player.friend && 'Friend', row.lines.length > 0 && role, row.lines.length ? games : 'No games here'].filter(Boolean).join(', ')}</small>
+                            <small>{[row.player.friend && 'Friend', row.lines.length > 0 && role, row.lines.length ? games : row.player.friend ? 'no games here' : 'No games here'].filter(Boolean).join(', ')}</small>
                           </span>
                         </div>
                       </th>
@@ -118,6 +121,30 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
               : lpQueue.ladder ? 'LP is hidden, because it can’t be split by who played together.' : 'Clash has no LP.'}
           </p>
         </section>
+        <aside>
+          {week.challenge && (
+            <section className="panel challenge">
+              <h2>{week.challenge.name}</h2>
+              <p>{challengeRule(week.challenge, week.stats)} this week.</p>
+              {week.racers.slice(0, 3).map((racer) => (
+                <div key={racer.player.id}><span>{racer.place}. {racer.player.name}</span><span>{Math.round(racer.score)}</span></div>
+              ))}
+              {!week.racers.length && <div>Nobody has scored yet</div>}
+              <Link href="/challenge" prefetch={false}>See the race</Link>
+            </section>
+          )}
+          <section className="panel titles">
+            <h2>This week’s titles</h2>
+            {week.winners.map((winner) => (
+              <div key={winner.title}>
+                <div><span>{winner.title}</span><span>{winner.player.name}</span></div>
+                <p>{[winner.why, winner.tease].filter(Boolean).join('. ')}</p>
+              </div>
+            ))}
+            {!week.winners.length && <p>Nobody has earned one yet. Go play!</p>}
+          </section>
+        </aside>
+        </div>
         <details className="panel">
           <summary>What the stats mean</summary>
           <div className="meanings">
