@@ -8,6 +8,7 @@ A League of Legends dashboard for a group of friends. It collects their Solo/Duo
 - An update reads everyone's rank first, then lists new matches and downloads the ones that are missing. For a new player that includes every match Riot still has, which can take several updates.
 - `lol.rank_readings` gets a row when a rank changes. The view `lol.lp_changes` turns the rows into LP gained and lost, with the match that caused each change when only one fits.
 - All tables are in the `lol` schema, which Supabase's public web API does not expose. Only the server connects to the database.
+- The pages read the games of the chosen week, month or season and work out every stat from them. Weeks and months follow Warsaw time. Seasons follow the dates in `lol.seasons`, so add a row there when a new season starts.
 
 ## Set up on Vercel
 
@@ -18,6 +19,7 @@ A League of Legends dashboard for a group of friends. It collects their Solo/Duo
    | --- | --- |
    | `DATABASE_URL` | Supabase's **Transaction pooler** connection string, with the database password filled in |
    | `RIOT_API_KEY` | The Riot API key |
+   | `SITE_PASSWORD` | The password your group shares to open the site. Changing it signs everyone out |
    | `ROSTER` | The first players' Riot IDs, such as `Name#EUNE, Other Name#TAG` |
 
 3. Deploy. The build creates the tables, adds the roster and starts the 10-minute timer. The first update runs within 10 minutes.

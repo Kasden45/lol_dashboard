@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict'
+import { after, before, test } from 'node:test'
+import { connect, type Sql } from '../lib/db.ts'
+import { readLines, readLp, readRange } from '../lib/games.ts'
+import { migrate } from '../lib/migrate.ts'
+import { saveMatch, saveRanks } from '../lib/update.ts'
+
+let sql: Sql
+before(async () => {
+  sql = connect(process.env.TEST_DATABASE_URL)
+  await sql`drop schema if exists lol cascade`
+  await migrate(sql)
+  await sql`insert into lol.players (game_name, tag_line) values ('Ann', 'EUNE'), ('Bob', 'EUNE')`
+})
+after(() => sql.end())
+
+test('weeks start on Monday in Warsaw, also when the clocks change', async () => {
+  const range = await readRange(sql, { period: 'week', back: 0 }, new Date('2026-10-25T12:00Z'))
+  assert.equal(range.from.toISOString(), '2026-10-18T22:00:00.000Z')
+  assert.equal(range.to.toISOString(), '2026-10-25T23:00:00.000Z')
+  const last = await readRange(sql, { period: 'week', back: 1 }, new Date('2026-10-26T12:00Z'))
+  assert.equal(last.from.toISOString(), range.from.toISOString())
+})
+
+test('a past season ends where the next one starts', async () => {
+  const range = await readRange(sql, { period: 'season', back: 1 }, new Date('2026-06-01T00:00Z'))
+  assert.equal(range.name, 'season 2025')
+  assert.equal(range.to.toISOString(), '2026-01-08T11:00:00.000Z')
+})
+
+test('games come with their stats, group size and LP, and remakes are left out', async () => {
+  const ended = new Date('2026-12-23T12:00Z')
+  const match = (id: string, remake: boolean) => ({
+    metadata: { matchId: id },
+    info: {
+      queueId: 420, gameStartTimestamp: ended.getTime() - 1000, gameEndTimestamp: ended.getTime(), gameDuration: 1, gameVersion: '16',
+      participants: ['a', 'b'].map((puuid) => ({
+        puuid, teamId: 100, win: true, gameEndedInEarlySurrender: remake, championName: 'Ahri', teamPosition: 'MIDDLE', kills: 3, deaths: 1, assists: 2,
+        ...(puuid === 'a' && { challenges: { soloKills: 2, unknown: 1 } }),
+      })),
+    },
+  })
+  const ids = new Map([['a', 1], ['b', 2]])
+  await saveMatch(sql, match('EUN1_1', false), ids)
+  await saveMatch(sql, match('EUN1_2', true), ids)
+  const rank = (leaguePoints: number, wins: number) => [{ queueType: 'RANKED_SOLO_5x5', tier: 'GOLD', rank: 'I', leaguePoints, wins, losses: 0 }]
+  await saveRanks(sql, 1, rank(10, 1), new Date('2026-12-23T11:00Z'))
+  await saveRanks(sql, 1, rank(31, 2), new Date('2026-12-23T12:05Z'))
+  await sql`update lol.rank_readings set match_id = 'EUN1_1' where wins = 2`
+
+  const range = await readRange(sql, { period: 'week', back: 0 }, new Date('2026-12-26T12:00Z'))
+  const lines = (await readLines(sql, range, { queue: null, games: 'together' })).sort((a, b) => a.playerId - b.playerId)
+  assert.deepEqual(lines.map((line) => [line.matchId, line.group, line.lp, line.values.soloKills, line.values.kills]), [['EUN1_1', 2, 21, 2, 3], ['EUN1_1', 2, null, null, 3]])
+  assert.equal((await readLines(sql, range, { queue: 440, games: 'all' })).length, 0)
+  assert.equal((await readLines(sql, range, { queue: null, games: 'five' })).length, 0)
+  assert.deepEqual((await readLp(sql, range, 'RANKED_SOLO_5x5')).byPlayer, new Map([[1, { change: 21, gained: 21, lost: 0 }]]))
+})
