@@ -1,0 +1,31 @@
+{
+  "name": "lol-dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "vercel-build": "node scripts/migrate.ts && next build",
+    "start": "next start",
+    "migrate": "node scripts/migrate.ts",
+    "update": "node scripts/update.ts",
+    "export-lp": "node scripts/export-lp.ts",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "node --test --test-concurrency=1 'test/*.test.ts'"
+  },
+  "dependencies": {
+    "next": "^16.5.3",
+    "postgres": "^4.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "typescript": "^7.1.2"
+  }
+}

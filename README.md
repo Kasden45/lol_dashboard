@@ -1,0 +1,44 @@
+# 2KPI
+
+A League of Legends dashboard for a group of friends. It collects their Solo/Duo, Flex, Clash and Ranked 5s games on EUNE, and records LP every 10 minutes, because Riot doesn't provide past LP.
+
+## How it works
+
+- Supabase calls `POST /api/update` every 10 minutes. The route answers at once and works in the background for up to 5 minutes.
+- An update reads everyone's rank first, then lists new matches and downloads the ones that are missing. For a new player that includes every match Riot still has, which can take several updates.
+- `lol.rank_readings` gets a row when a rank changes. The view `lol.lp_changes` turns the rows into LP gained and lost, with the match that caused each change when only one fits.
+- All tables are in the `lol` schema, which Supabase's public web API does not expose. Only the server connects to the database.
+
+## Set up on Vercel
+
+1. Create a Supabase project in Frankfurt.
+2. Import this repository in Vercel and add these environment variables for Production:
+
+   | Name | Value |
+   | --- | --- |
+   | `DATABASE_URL` | Supabase's **Transaction pooler** connection string, with the database password filled in |
+   | `RIOT_API_KEY` | The Riot API key |
+   | `ROSTER` | The first players' Riot IDs, such as `Name#EUNE, Other Name#TAG` |
+
+3. Deploy. The build creates the tables, adds the roster and starts the 10-minute timer. The first update runs within 10 minutes.
+
+`lol.update_runs` in Supabase shows what each update did, including errors.
+
+## Run it locally
+
+Needs Node 22.18 or later and Postgres. Copy `.env.example` to `.env`, then:
+
+```sh
+npm install
+node --env-file=.env scripts/migrate.ts
+node --env-file=.env scripts/update.ts        # one update; add --all to load the whole history
+npm run dev
+```
+
+`npm test` needs `TEST_DATABASE_URL`, pointing to an empty database.
+
+## Back up LP
+
+`npm run --silent export-lp > lp.sql` writes the LP history as SQL. Paste it into Supabase's SQL editor to restore it.
+
+2KPI isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games.
