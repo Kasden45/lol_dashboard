@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { requireAdmin } from '../../lib/access.ts'
-import { addPlayer, addStat, Problem, removePlayer, saveSeason, saveStat } from '../../lib/admin.ts'
+import { addPlayer, addStat, pickChallenge, Problem, removeIdea, removePlayer, saveIdea, saveSeason, saveStat, saveTitle } from '../../lib/admin.ts'
 import { db } from '../../lib/db.ts'
 import { Riot } from '../../lib/riot.ts'
 import type { Stat } from '../../lib/stats.ts'
@@ -71,4 +71,40 @@ export async function addStatAction(form: FormData) {
 
 export async function saveSeasonAction(form: FormData) {
   await change('seasons', () => saveSeason(db(), text(form, 'name'), text(form, 'day')))
+}
+
+const id = (form: FormData) => (form.get('id') ? Number(form.get('id')) : null)
+
+export async function saveTitleAction(form: FormData) {
+  await change('titles', () =>
+    saveTitle(db(), id(form), { name: text(form, 'name'), field: text(form, 'field'), highest: text(form, 'highest') === 'true', tease: text(form, 'tease') }))
+}
+
+export async function removeTitleAction(form: FormData) {
+  await change('titles', async () => {
+    await db()`delete from lol.titles where id = ${id(form)}`
+    return 'Removed the title. Past winners keep it.'
+  })
+}
+
+export async function saveIdeaAction(form: FormData) {
+  await change('challenge', () =>
+    saveIdea(db(), id(form), { name: text(form, 'name'), field: text(form, 'field'), best: text(form, 'best') === 'all' ? null : Number(text(form, 'best')) }))
+}
+
+export async function removeIdeaAction(form: FormData) {
+  await change('challenge', async () => {
+    await removeIdea(db(), id(form)!)
+    return 'Removed the challenge, with any votes for it.'
+  })
+}
+
+export async function pickChallengeAction(form: FormData) {
+  await change('challenge', () => pickChallenge(db(), text(form, 'week') === 'next' ? 1 : 0, text(form, 'idea') ? Number(text(form, 'idea')) : null))
+}
+
+export async function votingAction(form: FormData) {
+  await change('challenge', async () => {
+    await db()`update lol.settings set value = ${text(form, 'voting') === 'on' ? 'on' : 'off'} where name = 'voting'`
+  })
 }

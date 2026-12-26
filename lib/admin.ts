@@ -1,7 +1,9 @@
 import type { Sql } from './db.ts'
 import { OutOfTime, RiotError, type Riot } from './riot.ts'
-import type { Stat } from './stats.ts'
+import { canTotal, type Stat } from './stats.ts'
+import { readStats } from './games.ts'
 import { saveRanks } from './update.ts'
+import { weekStart } from './weekly.ts'
 
 /** A problem to show to the admin as it is. */
 export class Problem extends Error {}
@@ -116,4 +118,46 @@ export async function saveSeason(sql: Sql, name: string, day: string) {
   const [taken] = await sql`select from lol.seasons where starts_at = ${startsAt} and name <> ${name.trim()}`
   if (taken) throw new Problem('Another season already starts that day.')
   await sql`insert into lol.seasons values (${name.trim()}, ${startsAt}) on conflict (name) do update set starts_at = excluded.starts_at`
+}
+
+const shortName = (name: string) => {
+  if (!name.trim() || name.trim().length > 40) throw new Problem('Give it a name of up to 40 characters.')
+  return name.trim()
+}
+
+/** Adds a weekly title, or changes the one with this ID. */
+export async function saveTitle(sql: Sql, id: number | null, title: { name: string; field: string; highest: boolean; tease: string }) {
+  const row = { name: shortName(title.name), field: title.field, highest: title.highest, tease: title.tease.trim().slice(0, 100) }
+  if (row.field !== 'lp' && !(await readStats(sql)).some((stat) => stat.field === row.field)) throw new Problem('Choose a stat from the list.')
+  if (id === null) await sql`insert into lol.titles ${sql([row])}`
+  else await sql`update lol.titles set name = ${row.name}, field = ${row.field}, highest = ${row.highest}, tease = ${row.tease} where id = ${id}`
+}
+
+/** Adds a challenge idea, or changes the one with this ID. */
+export async function saveIdea(sql: Sql, id: number | null, idea: { name: string; field: string; best: number | null }) {
+  const name = shortName(idea.name)
+  const stat = (await readStats(sql)).find((stat) => stat.field === idea.field)
+  if (!stat || !canTotal(stat)) throw new Problem('Choose a stat that can be added up.')
+  if (idea.best !== null && !(Number.isInteger(idea.best) && idea.best > 0)) throw new Problem('Choose how many games count.')
+  if (id === null) await sql`insert into lol.challenge_ideas (name, field, best) values (${name}, ${idea.field}, ${idea.best})`
+  else await sql`update lol.challenge_ideas set name = ${name}, field = ${idea.field}, best = ${idea.best} where id = ${id}`
+}
+
+export async function removeIdea(sql: Sql, id: number) {
+  const [{ left }] = await sql`select count(*)::int as left from lol.challenge_ideas`
+  if (left < 2) throw new Problem('Keep at least one challenge, or there is nothing to play next week.')
+  await sql`delete from lol.challenge_ideas where id = ${id}`
+}
+
+/** Sets the challenge for this week (0) or next week (1). Without an idea, next week goes back to the vote. */
+export async function pickChallenge(sql: Sql, weeksFromNow: 0 | 1, ideaId: number | null) {
+  const week = await weekStart(sql, weeksFromNow)
+  if (ideaId === null) {
+    if (weeksFromNow === 0) throw new Problem('Choose a challenge for this week.')
+    await sql`delete from lol.challenges where week = ${week}::text::date`
+    return
+  }
+  await sql`
+    insert into lol.challenges (week, name, field, best) select ${week}::text::date, name, field, best from lol.challenge_ideas where id = ${ideaId}
+    on conflict (week) do update set name = excluded.name, field = excluded.field, best = excluded.best`
 }

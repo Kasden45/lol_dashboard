@@ -1,5 +1,6 @@
 import type { Sql } from './db.ts'
 import { OutOfTime, QUEUES, RiotError, type Match, type RankEntry, type Riot } from './riot.ts'
+import { turnWeek } from './weekly.ts'
 
 /** The parts of the Riot client that an update uses. */
 export type RiotSource = Pick<Riot, 'accountByRiotId' | 'accountByPuuid' | 'ranks' | 'match' | 'matchIds'>
@@ -38,6 +39,11 @@ export async function update(sql: Sql, riot: RiotSource): Promise<Summary | null
     if (!(error instanceof OutOfTime)) summary.errors.push(message(error))
   } finally {
     await creditMatches(sql)
+    try {
+      await turnWeek(sql)
+    } catch (error) {
+      summary.errors.push(`Weekly titles: ${message(error)}`)
+    }
     const [waiting] = await sql`select count(distinct match_id)::int as n from lol.pending_matches where retry_at is not null`
     summary.matchesWaiting = waiting.n
     await sql`update lol.update_runs set finished_at = now(), summary = ${sql.json(summary)} where id = ${run.id}`

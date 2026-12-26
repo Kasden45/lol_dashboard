@@ -2,9 +2,13 @@ import { requireAdmin } from '../../lib/access.ts'
 import { readNewFields, readPlayerStatus, readSeasons, type PlayerStatus } from '../../lib/admin.ts'
 import { db } from '../../lib/db.ts'
 import { readStats, TIME_ZONE } from '../../lib/games.ts'
-import { isWorkedOut } from '../../lib/stats.ts'
+import { canTotal, isWorkedOut } from '../../lib/stats.ts'
+import { challengeRule, readChallenge, readIdeas, readTitles, votingIsOn, weekStart, type Idea, type Title } from '../../lib/weekly.ts'
 import { Header } from '../parts.tsx'
-import { addPlayerAction, addStatAction, relabelAction, removeAction, retryAction, saveSeasonAction, saveStatAction } from './actions.ts'
+import {
+  addPlayerAction, addStatAction, pickChallengeAction, relabelAction, removeAction, removeIdeaAction, removeTitleAction, retryAction,
+  saveIdeaAction, saveSeasonAction, saveStatAction, saveTitleAction, votingAction,
+} from './actions.ts'
 
 const STYLES = [['count', 'Number'], ['minutes', 'Seconds, shown as minutes'], ['rate', 'Already an average'], ['percent', 'Percentage']] as const
 
@@ -25,6 +29,46 @@ export default async function Admin({ searchParams }: { searchParams: Search }) 
   const { section, message, failed } = await searchParams
   const sql = db()
   const [players, stats, newFields, seasons] = await Promise.all([readPlayerStatus(sql), readStats(sql), readNewFields(sql), readSeasons(sql)])
+  const [thisWeek, nextWeek] = await Promise.all([weekStart(sql), weekStart(sql, 1)])
+  const [titles, ideas, voting, current, next] = await Promise.all([
+    readTitles(sql), readIdeas(sql), votingIsOn(sql), readChallenge(sql, thisWeek), readChallenge(sql, nextWeek),
+  ])
+  const options = stats.map((stat) => <option key={stat.field} value={stat.field}>{stat.label}</option>)
+  const totals = stats.filter(canTotal).map((stat) => <option key={stat.field} value={stat.field}>{stat.label}</option>)
+  const titleFields = (title?: Title) => (
+    <>
+      {title && <input type="hidden" name="id" value={title.id} />}
+      <label>Title<input name="name" defaultValue={title?.name} maxLength={40} required autoComplete="off" /></label>
+      <label>Goes to<select name="highest" defaultValue={String(title?.highest ?? true)}><option value="true">Highest</option><option value="false">Lowest</option></select></label>
+      <label>Stat<select name="field" defaultValue={title?.field}><option value="lp">LP, Solo/Duo</option>{options}</select></label>
+      <label className="wide">Teasing line<input name="tease" defaultValue={title?.tease} maxLength={100} autoComplete="off" /></label>
+    </>
+  )
+  const ideaFields = (idea?: Idea) => (
+    <>
+      {idea && <input type="hidden" name="id" value={idea.id} />}
+      <label>Challenge<input name="name" defaultValue={idea?.name} maxLength={40} required autoComplete="off" /></label>
+      <label>Most<select name="field" defaultValue={idea?.field}>{totals}</select></label>
+      <label>Games that count
+        <select name="best" defaultValue={idea?.best ?? 'all'}>
+          <option value="all">All games</option>
+          {[...new Set([1, 3, 5, 10, idea?.best ?? 5])].sort((a, b) => a - b).map((best) => <option key={best} value={best}>{best === 1 ? 'Best game' : `Best ${best}`}</option>)}
+        </select>
+      </label>
+    </>
+  )
+  const pick = (week: 'this' | 'next', chosen: string | undefined) => (
+    <form action={pickChallengeAction} className="fields">
+      <input type="hidden" name="week" value={week} />
+      <label>{week === 'this' ? 'This week' : 'Next week'}{chosen ? `: ${chosen}` : ''}
+        <select name="idea" defaultValue={ideas.find((idea) => idea.name === chosen)?.id ?? ''} required={week === 'this'}>
+          <option value="" disabled={week === 'this'}>{week === 'this' ? 'Choose' : voting ? 'Leave it to the vote' : 'Take turns'}</option>
+          {ideas.map((idea) => <option key={idea.id} value={idea.id}>{idea.name}</option>)}
+        </select>
+      </label>
+      <button type="submit">Set</button>
+    </form>
+  )
   const notice = (name: string) =>
     section === name && message ? <p role="status" className={failed ? 'problem' : 'saved'}>{message}</p> : null
 
@@ -69,6 +113,48 @@ export default async function Admin({ searchParams }: { searchParams: Search }) 
               </div>
             </div>
           ))}
+        </section>
+
+        <section className="panel" id="challenge">
+          <h2>Weekly challenge</h2>
+          <p>A new challenge starts every Monday. {voting ? 'The group votes for the next one, unless you pick it here.' : 'You pick the next one here. Otherwise the ideas take turns.'}</p>
+          {notice('challenge')}
+          <div className="fields">
+            {pick('this', current?.name)}
+            {pick('next', next?.name)}
+            <form action={votingAction}><button type="submit" name="voting" value={voting ? 'off' : 'on'}>{voting ? 'Turn voting off' : 'Turn voting on'}</button></form>
+          </div>
+          {ideas.map((idea) => (
+            <details key={idea.id} className="entry-details">
+              <summary><span>{idea.name}</span><span className="quiet">{challengeRule(idea, stats)}</span></summary>
+              <form action={saveIdeaAction} className="fields">
+                {ideaFields(idea)}
+                <button type="submit">Save</button>
+                <button type="submit" formAction={removeIdeaAction} formNoValidate>Remove</button>
+              </form>
+            </details>
+          ))}
+          <form action={saveIdeaAction} className="fields">{ideaFields()}<button type="submit" className="main">Add challenge</button></form>
+        </section>
+
+        <section className="panel" id="titles">
+          <h2>Weekly titles</h2>
+          <p>Counts go to the highest total of the week. Averages and lowest scores need at least 3 games.</p>
+          {notice('titles')}
+          {titles.map((title) => (
+            <details key={title.id} className="entry-details">
+              <summary>
+                <span>{title.name}</span>
+                <span className="quiet">{title.highest ? 'Highest' : 'Lowest'}, {title.field === 'lp' ? 'LP' : stats.find((stat) => stat.field === title.field)?.label}</span>
+              </summary>
+              <form action={saveTitleAction} className="fields">
+                {titleFields(title)}
+                <button type="submit">Save</button>
+                <button type="submit" formAction={removeTitleAction} formNoValidate>Remove</button>
+              </form>
+            </details>
+          ))}
+          <form action={saveTitleAction} className="fields">{titleFields()}<button type="submit" className="main">Add title</button></form>
         </section>
 
         <section className="panel" id="stats">

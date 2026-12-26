@@ -124,3 +124,31 @@ details.panel > summary { min-height: 44px; line-height: 44px; }
 .entry-details[open] { padding-bottom: 14px; }
 .quiet { font-size: 14px; font-weight: 400; color: var(--quiet); }
 .saved { color: var(--win); font-weight: 600; }
+
+.board { flex: 999 1 780px; }
+aside { flex: 1 1 290px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+.challenge, .titles { display: flex; flex-direction: column; gap: 10px; }
+.challenge { background: var(--win); color: var(--bar); }
+.challenge > h2 + p { font-size: 16px; color: inherit; }
+.challenge > div { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #4f9cc9; padding-top: 8px; font-weight: 600; }
+.challenge > a { display: grid; place-items: center; min-height: 44px; border-radius: 8px; background: var(--bar); color: var(--text); font-weight: 700; }
+.titles > div { border-top: 1px solid var(--line); padding-top: 8px; }
+.titles > div > div { display: flex; justify-content: space-between; gap: 12px; font-weight: 600; }
+.titles > div > div > :last-child { text-align: right; }
+.titles p { font-size: 14px; color: var(--quiet); }
+
+.race { display: flex; flex-direction: column; gap: 16px; }
+.race > div > div:first-child { display: flex; justify-content: space-between; font-weight: 600; }
+.track { position: relative; height: 16px; margin-top: 6px; border-radius: 8px; background: var(--ground); overflow: hidden; }
+.track > div { height: 100%; border-radius: 8px; background: var(--win); }
+.race > .first .track > div { background: var(--loss); }
+.track > span { position: absolute; top: 0; bottom: 0; width: 2px; background: #3a6b72; }
+.vote { display: flex; flex-direction: column; gap: 10px; }
+.vote label { font-weight: 600; }
+.vote select { display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 0 12px; border: 1px solid #4d8088; border-radius: 8px; background: var(--ground); color: var(--text); font: inherit; }
+.vote .idea { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 8px 14px; border: 1px solid #3a6b72; border-radius: 10px; cursor: pointer; }
+.vote .idea:has(:checked) { border-color: var(--loss); }
+.vote .idea input { width: 20px; height: 20px; margin: 0; accent-color: var(--loss); }
+.vote .idea > span:first-of-type { flex: 1; line-height: 1.25; }
+.vote small { display: block; font-size: 14px; font-weight: 400; color: var(--quiet); }
+.vote button { min-height: 44px; border: 0; border-radius: 8px; background: var(--win); color: var(--bar); font-weight: 700; cursor: pointer; }
