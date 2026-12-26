@@ -100,3 +100,27 @@ details.panel > summary { min-height: 44px; line-height: 44px; }
   .choices > * { padding: 0 12px; }
   .pin { position: sticky; left: 0; background: var(--panel); z-index: 1; }
 }
+
+.admin .panel { display: flex; flex-direction: column; gap: 12px; }
+.admin label { font-size: 14px; font-weight: 600; color: var(--soft); }
+.admin :is(input:not([type=checkbox], [type=hidden]), select) { display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 0 12px; border: 1px solid #4d8088; border-radius: 8px; background: var(--ground); color: var(--text); font: inherit; font-weight: 500; color-scheme: dark; }
+.admin button { min-height: 44px; padding: 0 16px; border: 1px solid #4d8088; border-radius: 8px; background: transparent; font-weight: 600; cursor: pointer; }
+.admin button:hover { background: #1f5058; }
+.admin button.main { border: 0; background: var(--win); color: var(--bar); }
+.admin button.danger { border: 0; background: var(--loss); color: var(--bar); }
+.fields { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; }
+.fields > label { flex: 0 1 240px; }
+.fields > .wide { flex: 1 1 320px; }
+.fields > .tick { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.tick input { width: 20px; height: 20px; margin: 0; accent-color: var(--win); }
+.entry { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; border-top: 1px solid var(--line); padding-top: 12px; }
+.entry .fields { align-items: start; }
+.entry details { max-width: 280px; }
+.entry details > summary { min-height: 44px; line-height: 44px; }
+.entry details p { padding-bottom: 8px; }
+.entry-details { border-top: 1px solid var(--line); }
+.entry-details > summary { min-height: 44px; line-height: 44px; }
+.entry-details > summary > .quiet { margin-left: 12px; }
+.entry-details[open] { padding-bottom: 14px; }
+.quiet { font-size: 14px; font-weight: 400; color: var(--quiet); }
+.saved { color: var(--win); font-weight: 600; }

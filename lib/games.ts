@@ -1,6 +1,6 @@
 import type { Sql } from './db.ts'
 import type { Filters } from './filters.ts'
-import { FIELDS, type Line, type Lp, type Player, type Values } from './stats.ts'
+import { isWorkedOut, type Line, type Lp, type Player, type Stat, type Values } from './stats.ts'
 
 export const TIME_ZONE = 'Europe/Warsaw'
 
@@ -35,19 +35,32 @@ export async function readPlayers(sql: Sql): Promise<Player[]> {
   return rows.map((row) => ({ id: row.id, name: row.game_name, tag: row.tag_line, friend: row.kind === 'friend' }))
 }
 
-const columns = (challenges: boolean) =>
-  Object.keys(FIELDS).filter((field) => FIELDS[field] === challenges).map((field) => `"${field}" float8`).join(', ')
+export async function readStats(sql: Sql): Promise<Stat[]> {
+  return sql<Stat[]>`select field, label, what, in_challenges as "inChallenges", style, low, shown from lol.stats order by position`
+}
+
+/** Fields that the pages always need, whatever stats are shown. */
+const BASE = {
+  participant: ['kills', 'deaths', 'assists'],
+  challenges: ['soloKills', 'dodgeSkillShotsSmallWindow', 'buffsStolen', 'survivedSingleDigitHpCount'],
+}
+
+/** Column definitions for the fields to read. The database only accepts letters, digits and _ in a stat's field. */
+function columns(stats: Stat[], challenges: boolean): string {
+  const added = stats.filter((stat) => stat.inChallenges === challenges && !isWorkedOut(stat.field)).map((stat) => stat.field)
+  return [...new Set([...(challenges ? BASE.challenges : BASE.participant), ...added])].map((field) => `"${field}" float8`).join(', ')
+}
 
 /** Everyone's games in a period, newest first. Remakes don't count. */
-export async function readLines(sql: Sql, range: Range, filters: Pick<Filters, 'queue' | 'games'>): Promise<Line[]> {
+export async function readLines(sql: Sql, range: Range, filters: Pick<Filters, 'queue' | 'games'>, stats: Stat[] = []): Promise<Line[]> {
   const rows = await sql`
     select m.id, m.queue_id, m.ended_at, p.player_id, p.team_id, p.win, l.lp_change,
       d."championName" as champion, d."teamPosition" as position, to_jsonb(d) - 'challenges' || coalesce(to_jsonb(c), '{}') as values,
       count(*) over (partition by p.match_id, p.team_id)::int as "group"
     from lol.matches m
     join lol.player_matches p on p.match_id = m.id
-    cross join lateral jsonb_to_record(p.data) as d(${sql.unsafe(columns(false))}, "championName" text, "teamPosition" text, challenges jsonb)
-    left join lateral jsonb_to_record(d.challenges) as c(${sql.unsafe(columns(true))}) on true
+    cross join lateral jsonb_to_record(p.data) as d(${sql.unsafe(columns(stats, false))}, "championName" text, "teamPosition" text, challenges jsonb)
+    left join lateral jsonb_to_record(d.challenges) as c(${sql.unsafe(columns(stats, true))}) on true
     left join lol.lp_changes l on l.match_id = p.match_id and l.player_id = p.player_id
     where m.ended_at >= ${range.from} and m.ended_at < ${range.to} and not m.remake
       and ${filters.queue ? sql`m.queue_id = ${filters.queue}` : sql`true`}

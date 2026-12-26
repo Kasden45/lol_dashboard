@@ -1,5 +1,4 @@
 import { QUEUES } from './riot.ts'
-import { STATS } from './stats.ts'
 
 export type Period = 'week' | 'month' | 'season'
 export type Filters = {
@@ -11,6 +10,7 @@ export type Filters = {
   queue: number | null
   who: 'everyone' | 'roster'
   total: boolean
+  /** A stat's field, or 'lp'. The page checks that the stat is shown. */
   sort: string
   reverse: boolean
 }
@@ -31,7 +31,7 @@ export function readFilters(search: Search): Filters {
     queue: QUEUES.find((queue) => String(queue.id) === search.queue)?.id ?? null,
     who: pick(search.who, ['everyone', 'roster'], DEFAULTS.who),
     total: search.total === 'true',
-    sort: pick(search.sort, ['lp', ...STATS.map((stat) => stat.key)], DEFAULTS.sort),
+    sort: typeof search.sort === 'string' && /^\w{1,80}$/.test(search.sort) ? search.sort : DEFAULTS.sort,
     reverse: search.reverse === 'true',
   }
 }

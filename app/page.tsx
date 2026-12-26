@@ -2,9 +2,9 @@ import Link from 'next/link'
 import { requireAccess } from '../lib/access.ts'
 import { db } from '../lib/db.ts'
 import { filterLink, readFilters, type Search } from '../lib/filters.ts'
-import { readLines, readLp, readPlayers, readRange, TIME_ZONE } from '../lib/games.ts'
+import { readLines, readLp, readPlayers, readRange, readStats, TIME_ZONE } from '../lib/games.ts'
 import { QUEUES } from '../lib/riot.ts'
-import { leaderboard, MIN_GAMES, STATS, type Row } from '../lib/stats.ts'
+import { formatStat, isWorkedOut, leaderboard, MIN_GAMES, type Row } from '../lib/stats.ts'
 import { FilterBar, Header, Result, signed } from './parts.tsx'
 
 const ROLES: Record<string, string> = { TOP: 'Top', JUNGLE: 'Jungle', MIDDLE: 'Mid', BOTTOM: 'Bot', UTILITY: 'Support' }
@@ -23,21 +23,23 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
   const lpQueue = QUEUES.find((queue) => queue.id === (filters.queue ?? 420))!
   // LP covers every game in a queue, so it doesn't fit a view of only some of them.
   const showLp = lpQueue.ladder !== null && filters.games === 'all'
-  const range = await readRange(sql, filters)
+  const [range, saved] = await Promise.all([readRange(sql, filters), readStats(sql)])
+  const stats = saved.filter((stat) => stat.shown)
   const [players, lines, lp] = await Promise.all([
     readPlayers(sql),
-    readLines(sql, range, filters),
+    readLines(sql, range, filters, stats),
     showLp ? readLp(sql, range, lpQueue.ladder!) : null,
   ])
-  const sort = filters.sort === 'lp' && !showLp ? 'wins' : filters.sort
+  const known = stats.some((stat) => stat.field === filters.sort)
+  const sort = known ? filters.sort : showLp ? 'lp' : stats[0]?.field ?? 'lp'
   const shown = players.filter((player) => filters.who === 'everyone' || !player.friend)
-  const rows = leaderboard(shown, lines, lp?.byPlayer ?? new Map(), { ...filters, sort })
-  const stat = STATS.find((stat) => stat.key === sort)
+  const rows = leaderboard(shown, lines, lp?.byPlayer ?? new Map(), stats, { ...filters, sort })
+  const stat = stats.find((stat) => stat.field === sort)
   const leaders = rows.filter((row) => row.place === 1)
   const names = new Intl.ListFormat('en-GB').format(leaders.map((row) => row.player.name))
   const headline = !leaders.length ? `Nobody to rank yet for ${range.name}`
     : leaders.length > 3 ? `It’s a tie ${range.name}`
-    : stat ? `${names} ${leaders.length > 1 ? 'lead' : 'leads'} on ${stat.key === 'kda' ? 'KDA' : stat.label.toLowerCase().replace('hp', 'HP')}, ${range.name}`
+    : stat ? `${names} ${leaders.length > 1 ? 'lead' : 'leads'} on ${stat.label.replace(/^[A-Z](?=[a-z])/, (letter) => letter.toLowerCase())}, ${range.name}`
     : `${names} ${leaders[0].lp!.change >= 0 ? 'gained the most' : 'lost the least'} LP, ${range.name}`
 
   const heading = (key: string, label: string) => (
@@ -54,12 +56,12 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
         <FilterBar path="/" filters={filters} range={range} />
         <section className="panel table" aria-label="Leaderboard">
           <div className="scroll">
-            <table style={{ minWidth: 1180 }}>
+            <table style={{ minWidth: 340 + stats.length * 76 }}>
               <thead>
                 <tr>
                   <th scope="col" className="left pin">Player</th>
                   {showLp && heading('lp', `LP, ${lpQueue.name}`)}
-                  {STATS.map((stat) => heading(stat.key, stat.label))}
+                  {stats.map((stat) => heading(stat.field, stat.label))}
                   <th scope="col">Last five</th>
                 </tr>
               </thead>
@@ -88,11 +90,11 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
                           ) : '–'}
                         </td>
                       )}
-                      {STATS.map((stat) => {
-                        const value = row.values[stat.key]
+                      {stats.map((stat) => {
+                        const value = row.values[stat.field]
                         return (
-                          <td key={stat.key} className={stat.key === sort ? 'sorted' : undefined}>
-                            {value === null ? '–' : stat.format(value, filters.total)}
+                          <td key={stat.field} className={stat.field === sort ? 'sorted' : undefined}>
+                            {value === null ? '–' : formatStat(stat, value, filters.total)}
                           </td>
                         )
                       })}
@@ -119,11 +121,11 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
         <details className="panel">
           <summary>What the stats mean</summary>
           <div className="meanings">
-            {STATS.map((stat) => (
-              <div key={stat.key}>
+            {stats.map((stat) => (
+              <div key={stat.field}>
                 <strong>{stat.label}</strong>
                 <p>{stat.what}</p>
-                <small>Riot field: {stat.field}</small>
+                {!isWorkedOut(stat.field) && <small>Riot field: {stat.field}</small>}
               </div>
             ))}
           </div>

@@ -63,6 +63,11 @@ export class Riot {
     return this.get<Account>(REGION, `/riot/account/v1/accounts/by-puuid/${puuid}`)
   }
 
+  /** The server that the player's League account is on, such as eun1. */
+  async server(puuid: string): Promise<string> {
+    return (await this.get<{ region: string }>(REGION, `/riot/account/v1/region/by-game/lol/by-puuid/${puuid}`)).region
+  }
+
   ranks(puuid: string) {
     return this.get<RankEntry[]>(PLATFORM, `/lol/league/v4/entries/by-puuid/${puuid}`)
   }

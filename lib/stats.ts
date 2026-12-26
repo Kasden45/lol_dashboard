@@ -16,82 +16,46 @@ export type Line = {
 }
 export type Values = Record<string, number | null>
 
+/** A stat as the admin panel saves it. "wins" and "kda" are worked out, the others are Riot fields. */
 export type Stat = {
-  key: string
+  field: string
   label: string
   what: string
-  field: string
+  inChallenges: boolean
+  style: 'count' | 'minutes' | 'rate' | 'percent'
   /** Fewer is better. */
-  low?: boolean
-  /** Can also be shown as a total. */
-  count?: boolean
-  value: (lines: Line[], total: boolean) => number | null
-  format: (value: number, total: boolean) => string
+  low: boolean
+  shown: boolean
 }
 
-const one = (value: number) => value.toFixed(1)
-const percent = (value: number) => `${Math.round(value)}%`
+export const isWorkedOut = (field: string) => field === 'wins' || field === 'kda'
+
+/** Can also be shown as a total. */
+export const canTotal = (stat: Stat) => stat.style === 'count' || stat.style === 'minutes'
 
 export function sum(lines: Line[], field: string): number {
   return lines.reduce((total, line) => total + (line.values[field] ?? 0), 0)
 }
 
-/** The average over the games that have the field, since Riot leaves some fields out of some games. */
-function perGame(lines: Line[], field: string): number | null {
-  const known = lines.filter((line) => line.values[field] != null)
-  return known.length ? sum(known, field) / known.length : null
-}
-
-/** For things that happen less than once a game. */
-const rare: Partial<Stat> = { format: (value, total) => (total ? String(Math.round(value)) : value.toFixed(2)) }
-
-const counted = (key: string, label: string, what: string, field: string, extra: Partial<Stat> = {}): Stat => ({
-  key, label, what, field, count: true,
-  value: (lines, total) => (total && lines.some((line) => line.values[field] != null) ? sum(lines, field) : perGame(lines, field)),
-  format: (value, total) => (total ? String(Math.round(value)) : one(value)),
-  ...extra,
-})
-
-const rate = (key: string, label: string, what: string, field: string, format: Stat['format'], scale = 1): Stat => ({
-  key, label, what, field,
-  value: (lines) => {
-    const value = perGame(lines, field)
-    return value === null ? null : value * scale
-  },
-  format,
-})
-
 export const winRate = (lines: Line[]) => (lines.length ? (lines.filter((line) => line.win).length / lines.length) * 100 : null)
 export const kda = (lines: Line[]) =>
   lines.length ? (sum(lines, 'kills') + sum(lines, 'assists')) / Math.max(1, sum(lines, 'deaths')) : null
 
-export const STATS: Stat[] = [
-  { key: 'wins', label: 'Win rate', what: 'Games won out of games played.', field: 'win', value: winRate, format: percent },
-  { key: 'kda', label: 'KDA', what: 'Kills plus assists, divided by deaths.', field: 'kills, deaths, assists', value: kda, format: one },
-  counted('solo', 'Solo kills', 'Kills with no help from teammates.', 'soloKills'),
-  counted('dodges', 'Close dodges', 'Skillshots dodged with very little time to react.', 'dodgeSkillShotsSmallWindow'),
-  counted('buffs', 'Buffs stolen', 'Buffs taken from the enemy’s jungle.', 'buffsStolen', rare),
-  counted('escapes', 'Under 10 HP', 'Fights survived with single-digit health.', 'survivedSingleDigitHpCount', rare),
-  counted('steals', 'Objectives stolen', 'Dragons, Barons and similar taken from under the enemy.', 'epicMonsterSteals', rare),
-  rate('kp', 'Kill participation', 'Share of the team’s kills they were part of.', 'killParticipation', percent, 100),
-  rate('dpm', 'Damage per minute', 'Damage to champions per minute.', 'damagePerMinute', (value) => String(Math.round(value))),
-  rate('vision', 'Vision per minute', 'Vision score divided by game length.', 'visionScorePerMinute', one),
-  counted('deaths', 'Deaths', 'Fewer is better.', 'deaths', { low: true }),
-]
+export function statValue(stat: Stat, lines: Line[], total: boolean): number | null {
+  if (stat.field === 'wins') return winRate(lines)
+  if (stat.field === 'kda') return kda(lines)
+  // Riot leaves some fields out of some games, and those games don't count towards the average.
+  const known = lines.filter((line) => line.values[stat.field] != null)
+  if (!known.length) return null
+  const scale = stat.style === 'percent' ? 100 : stat.style === 'minutes' ? 1 / 60 : 1
+  return (sum(known, stat.field) / (total && canTotal(stat) ? 1 : known.length)) * scale
+}
 
-/** Riot fields to read for each game. Those marked true sit in the player's `challenges`. */
-export const FIELDS: Record<string, boolean> = {
-  kills: false,
-  deaths: false,
-  assists: false,
-  soloKills: true,
-  dodgeSkillShotsSmallWindow: true,
-  buffsStolen: true,
-  survivedSingleDigitHpCount: true,
-  epicMonsterSteals: true,
-  killParticipation: true,
-  damagePerMinute: true,
-  visionScorePerMinute: true,
+export function formatStat(stat: Stat, value: number, total: boolean): string {
+  if (stat.style === 'percent') return `${Math.round(value)}%`
+  if ((total && canTotal(stat)) || Math.abs(value) >= 100) return String(Math.round(value))
+  // Rare things, such as stolen buffs, need the second decimal to tell players apart.
+  return value.toFixed(stat.style === 'count' && Math.abs(value) < 1 ? 2 : 1)
 }
 
 /** With fewer games than this, averages say little, so the player is listed below the ranking. */
@@ -108,21 +72,21 @@ export type Row = {
   place: number | null
 }
 
-/** Ranks players by one stat, best first. `reverse` turns the ranked rows around but keeps their places. */
+/** Ranks players by one stat, or by LP when `sort` isn't a stat, best first. `reverse` turns the ranked rows around but keeps their places. */
 export function leaderboard(
-  players: Player[], lines: Line[], lp: Map<number, Lp>, options: { sort: string; total: boolean; reverse: boolean },
+  players: Player[], lines: Line[], lp: Map<number, Lp>, stats: Stat[], options: { sort: string; total: boolean; reverse: boolean },
 ): Row[] {
   const { sort, total, reverse } = options
-  const stat = STATS.find((stat) => stat.key === sort)
+  const stat = stats.find((stat) => stat.field === sort)
   const rows = players.map((player): Row => {
     const mine = lines.filter((line) => line.playerId === player.id)
     return {
       player, lines: mine, lp: lp.get(player.id) ?? null, place: null,
-      values: Object.fromEntries(STATS.map((stat) => [stat.key, stat.value(mine, total)])),
+      values: Object.fromEntries(stats.map((stat) => [stat.field, statValue(stat, mine, total)])),
     }
   })
-  const score = (row: Row) => (stat ? row.values[stat.key] : row.lp && row.lp.change)
-  const averaged = stat && !(total && stat.count)
+  const score = (row: Row) => (stat ? row.values[stat.field] : row.lp && row.lp.change)
+  const averaged = stat && !(total && canTotal(stat))
   const canRank = (row: Row) => score(row) !== null && (!averaged || row.lines.length >= MIN_GAMES)
   const ranked = rows.filter(canRank).sort((a, b) => (stat?.low ? score(a)! - score(b)! : score(b)! - score(a)!) || a.player.name.localeCompare(b.player.name))
   ranked.forEach((row, index) => {
