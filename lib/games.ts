@@ -103,3 +103,17 @@ export async function readRanks(sql: Sql, playerId: number): Promise<Rank[]> {
     select distinct on (queue_type) queue_type as ladder, tier, division, lp, wins, losses
     from lol.rank_readings where player_id = ${playerId} order by queue_type, read_at desc`
 }
+
+/** When the latest game for these filters was, whatever the period, and how many seasons ago. */
+export async function readLatest(sql: Sql, filters: Pick<Filters, 'queue' | 'games'>, playerId: number | null = null): Promise<{ endedAt: Date; seasonsBack: number } | null> {
+  const smallest = { all: 1, together: 2, five: 5 }[filters.games]
+  const [game] = await sql<{ endedAt: Date; seasonsBack: number }[]>`
+    select m.ended_at as "endedAt", (select count(*)::int from lol.seasons where starts_at > m.ended_at and starts_at <= now()) as "seasonsBack"
+    from lol.matches m join lol.player_matches p on p.match_id = m.id
+    where not m.remake and ${filters.queue ? sql`m.queue_id = ${filters.queue}` : sql`true`}
+      and m.ended_at >= (select min(starts_at) from lol.seasons)
+    group by m.id, p.team_id
+    having count(*) >= ${smallest} and ${playerId ? sql`bool_or(p.player_id = ${playerId})` : sql`true`}
+    order by m.ended_at desc limit 1`
+  return game ?? null
+}

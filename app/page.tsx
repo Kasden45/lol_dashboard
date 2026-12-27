@@ -6,7 +6,7 @@ import { readLines, readLp, readPlayers, readRange, readStats, TIME_ZONE } from 
 import { QUEUES } from '../lib/riot.ts'
 import { formatStat, isWorkedOut, leaderboard, MIN_GAMES, type Row } from '../lib/stats.ts'
 import { challengeRule, readWeek } from '../lib/weekly.ts'
-import { FilterBar, Header, Result, signed } from './parts.tsx'
+import { FilterBar, Header, NoGames, Result, signed } from './parts.tsx'
 
 const ROLES: Record<string, string> = { TOP: 'Top', JUNGLE: 'Jungle', MIDDLE: 'Mid', BOTTOM: 'Bot', UTILITY: 'Support' }
 
@@ -56,6 +56,7 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
       <main>
         <h1>{headline}</h1>
         <FilterBar path="/" filters={filters} range={range} />
+        {!lines.length && <NoGames path="/" filters={filters} />}
         <div className="columns">
         <section className="panel table board" aria-label="Leaderboard">
           <div className="scroll">

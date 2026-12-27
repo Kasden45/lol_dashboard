@@ -1,6 +1,7 @@
 import Link from 'next/link'
+import { db } from '../lib/db.ts'
 import { filterLink, readFilters, type Filters } from '../lib/filters.ts'
-import type { Range } from '../lib/games.ts'
+import { readLatest, TIME_ZONE, type Range } from '../lib/games.ts'
 import { QUEUES } from '../lib/riot.ts'
 
 const PAGES = [['/', 'Leaderboard'], ['/together', 'Together'], ['/player', 'Players'], ['/duel', 'Head-to-head'], ['/challenge', 'Weekly challenge'], ['/admin', 'Admin']] as const
@@ -78,3 +79,19 @@ export const championName = (id: string) =>
   id === 'MonkeyKing' ? 'Wukong' : id === 'FiddleSticks' ? 'Fiddlesticks' : id.replace(/([a-z])([A-Z])/g, '$1 $2')
 
 export const queueName = (id: number) => QUEUES.find((queue) => queue.id === id)?.name ?? 'Other'
+
+/** Shown when a page has no games to show: says when the latest ones were and links to their season. */
+export async function NoGames({ path, filters, player }: { path: Path; filters: Filters; player?: { id: number; name: string } }) {
+  // The page about games together calls them all "all games".
+  const games = path === '/together' && filters.games === 'all' ? 'together' : filters.games
+  const latest = await readLatest(db(), { queue: filters.queue, games }, player?.id)
+  const kind = `${filters.queue ? `${queueName(filters.queue)} ` : ''}games${{ all: '', together: ' together', five: ' as a full five' }[games]}`
+  const whose = player ? ` for ${player.name}` : ''
+  if (!latest) return <p className="panel">No {kind} saved{whose} at all.</p>
+  return (
+    <p className="panel">
+      No {kind}{whose} in this period. The latest was on {latest.endedAt.toLocaleDateString('en-GB', { timeZone: TIME_ZONE, day: 'numeric', month: 'long', year: 'numeric' })}.{' '}
+      <Link className="inline" href={filterLink(path, filters, { period: 'season', back: latest.seasonsBack })} prefetch={false}>Show that season</Link>
+    </p>
+  )
+}

@@ -5,7 +5,7 @@ import { filterLink, readFilters, type Search } from '../../lib/filters.ts'
 import { readLines, readLp, readPlayers, readRange, readStats } from '../../lib/games.ts'
 import { QUEUES } from '../../lib/riot.ts'
 import { duelRow, formatStat, statValue, tally, teamGames, type Player } from '../../lib/stats.ts'
-import { FilterBar, Header, signed } from '../parts.tsx'
+import { FilterBar, Header, NoGames, signed } from '../parts.tsx'
 
 export default async function Duel({ searchParams }: { searchParams: Promise<Search> }) {
   await requireAccess()
@@ -61,7 +61,7 @@ export default async function Duel({ searchParams }: { searchParams: Promise<Sea
           {side('Red side', 'red', b, a, 'rival')}
         </div>
         {!rows.length ? (
-          <p className="panel">One of these players has no games for these filters. Try a longer period or all queues.</p>
+          <NoGames path="/duel" filters={filters} player={linesA.length ? b : a} />
         ) : (
           <section className="panel duel">
             <div className="score">
