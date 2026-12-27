@@ -181,10 +181,20 @@ export async function saveMatch(sql: Sql, match: Match, playerIds: Map<string, n
   const endedAt = new Date(info.gameEndTimestamp ?? info.gameStartTimestamp + info.gameDuration * 1000)
   const remake = info.participants.some((participant) => participant.gameEndedInEarlySurrender)
   await sql.begin(async (tx) => {
-    await tx`
+    const added = await tx`
       insert into lol.matches (id, queue_id, started_at, ended_at, duration_s, game_version, remake)
       values (${matchId}, ${info.queueId}, ${new Date(info.gameStartTimestamp)}, ${endedAt}, ${info.gameDuration}, ${info.gameVersion}, ${remake})
-      on conflict do nothing`
+      on conflict do nothing returning id`
+    // What everyone in the game played where, to place players in live games.
+    const placed = info.participants.filter((one) => one.championId && one.teamPosition)
+      .map((one) => ({ championId: one.championId, position: one.teamPosition }))
+    if (added.length && !remake && placed.length) {
+      await tx`
+        insert into lol.champion_positions (champion_id, position, games)
+        select "championId", position, count(*) from jsonb_to_recordset(${tx.json(placed as never)}) as t("championId" int, position text)
+        group by 1, 2 order by 1, 2
+        on conflict (champion_id, position) do update set games = champion_positions.games + excluded.games`
+    }
     for (const { puuid, ...data } of mine) {
       await tx`
         insert into lol.player_matches (match_id, player_id, team_id, win, data)

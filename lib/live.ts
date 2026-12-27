@@ -1,21 +1,25 @@
 import type { Sql } from './db.ts'
 import { QUEUES, type ActiveGame, type Riot } from './riot.ts'
+import { assignPositions, type Counts } from './positions.ts'
 import { POSITIONS } from './stats.ts'
 
 /** A tracked player in a live game. */
 export type LivePlayer = {
   id: number
   name: string
-  /** Null when the player hides their name, because Riot then doesn't say which champion is theirs. */
-  champion: string | null
-  /** Riot doesn't give positions for live games, so this is a guess. Null when there is nothing to go by. */
-  position: string | null
   rank: { tier: string; division: string; lp: number } | null
   /** This season on this champion. */
   record: { won: number; lost: number } | null
 }
-/** `others` are the champions of everyone else, without any whose name isn't known. */
-export type LiveTeam = { id: number; players: LivePlayer[]; others: string[] }
+export type LiveMember = {
+  /** Null when the name isn't known, which only happens while Riot's champion list can't be read. */
+  champion: string | null
+  /** Worked out, because Riot doesn't give it. Null outside Summoner's Rift. */
+  position: string | null
+  player: LivePlayer | null
+}
+/** Teams with positions are in the usual order, from top to support. */
+export type LiveTeam = { id: number; members: LiveMember[] }
 export type LiveGame = {
   id: string
   queue: string
@@ -33,7 +37,6 @@ export const CHECK_EVERY = 60_000
 /** Older answers are not shown. */
 const MAX_AGE = 3 * 60_000
 
-const SMITE = 11
 const SUMMONERS_RIFT = 11
 
 const OTHER_QUEUES: Record<number, string> = {
@@ -80,15 +83,15 @@ export async function checkLive(sql: Sql, riot: Pick<Riot, 'activeGame'>, champi
 }
 
 type Tracked = { id: number; game_name: string; puuid: string }
-type Past = { player_id: number; champion_id: number; champion: string; position: string; won: number; lost: number; season_won: number; season_lost: number }
+type Past = { player_id: number; champion_id: number; champion: string; position: string; games: number; season_won: number; season_lost: number }
 
 async function describe(
   sql: Sql, found: { game: ActiveGame; asked: Set<number> }[], players: Tracked[], championNames: () => Promise<Map<number, string>>,
 ): Promise<LiveGame[]> {
-  const [past, ranks, names] = await Promise.all([
+  const [past, ranks, usual, names] = await Promise.all([
     sql<Past[]>`
       select p.player_id, d."championId" as champion_id, max(d."championName") as champion, d."teamPosition" as position,
-        count(*) filter (where p.win)::int as won, count(*) filter (where not p.win)::int as lost,
+        count(*)::int as games,
         count(*) filter (where p.win and m.ended_at >= s.start)::int as season_won,
         count(*) filter (where not p.win and m.ended_at >= s.start)::int as season_lost
       from lol.player_matches p join lol.matches m on m.id = p.match_id
@@ -98,46 +101,46 @@ async function describe(
     sql<{ player_id: number; queue_type: string; tier: string; division: string; lp: number }[]>`
       select distinct on (player_id, queue_type) player_id, queue_type, tier, division, lp
       from lol.rank_readings order by player_id, queue_type, read_at desc`,
+    sql<{ champion_id: number; position: string; games: number }[]>`select champion_id, position, games from lol.champion_positions`,
     championNames().catch((error) => {
       console.error('Champion names:', error instanceof Error ? error.message : error)
       return new Map<number, string>()
     }),
   ])
   // The group's own games also name champions, for when Riot's list can't be read.
-  const championName = (id: number) => names.get(id) ?? past.find((row) => row.champion_id === id)?.champion
+  const championName = (id: number) => names.get(id) ?? past.find((row) => row.champion_id === id)?.champion ?? null
 
   return found.map(({ game, asked }) => {
     const ladder = QUEUES.find((queue) => queue.id === game.gameQueueConfigId)?.ladder
     const teams = [...new Set(game.participants.map((one) => one.teamId))].sort((a, b) => a - b).map((teamId): LiveTeam => {
       const members = game.participants.filter((one) => one.teamId === teamId)
-      const ours = members.flatMap((member) => {
-        const player = players.find((player) => player.puuid === member.puuid)
-        return player ? [{ player, member }] : []
-      })
-      const positions = game.mapId === SUMMONERS_RIFT
-        ? guessPositions(ours.map(({ player, member }) => ({
-          smite: member.spell1Id === SMITE || member.spell2Id === SMITE,
-          past: past.filter((row) => row.player_id === player.id)
-            .map((row) => ({ position: row.position, games: row.won + row.lost, sameChampion: row.champion_id === member.championId })),
+        .map((one) => ({ ...one, player: players.find((player) => player.puuid === one.puuid) }))
+      const own = (playerId: number, championId?: number) => past.filter((row) => row.player_id === playerId && (!championId || row.champion_id === championId))
+      const positions = game.mapId === SUMMONERS_RIFT && members.length === 5
+        ? assignPositions(members.map(({ player, championId, spell1Id, spell2Id }) => ({
+          spells: [spell1Id, spell2Id],
+          champion: count(usual.filter((row) => row.champion_id === championId)),
+          own: player && { champion: count(own(player.id, championId)), all: count(own(player.id)) },
         })))
-        : []
-      return {
-        id: teamId,
-        players: ours.map(({ player, member }, index) => {
-          const same = past.filter((row) => row.player_id === player.id && row.champion_id === member.championId)
-          const won = same.reduce((sum, row) => sum + row.season_won, 0)
-          const lost = same.reduce((sum, row) => sum + row.season_lost, 0)
-          const rank = ranks.find((row) => row.player_id === player.id && row.queue_type === ladder)
-          return {
-            id: player.id, name: player.game_name, champion: championName(member.championId) ?? 'Unknown champion', position: positions[index] ?? null,
+        : null
+      const described = members.map(({ player, championId }, index): LiveMember => {
+        const same = player ? own(player.id, championId) : []
+        const won = same.reduce((sum, row) => sum + row.season_won, 0)
+        const lost = same.reduce((sum, row) => sum + row.season_lost, 0)
+        const rank = player && ranks.find((row) => row.player_id === player.id && row.queue_type === ladder)
+        return {
+          champion: championName(championId), position: positions?.[index] ?? null,
+          player: player ? {
+            id: player.id, name: player.game_name,
             rank: rank ? { tier: rank.tier, division: rank.division, lp: rank.lp } : null,
             record: won + lost ? { won, lost } : null,
-          }
-        }),
-        others: members.filter((member) => !ours.some((one) => one.member === member)).flatMap((member) => championName(member.championId) ?? []),
-      }
+          } : null,
+        }
+      })
+      const order = Object.keys(POSITIONS)
+      return { id: teamId, members: positions ? described.sort((a, b) => order.indexOf(a.position!) - order.indexOf(b.position!)) : described }
     })
-    const seen = new Set(teams.flatMap((team) => team.players.map((player) => player.id)))
+    const seen = new Set(teams.flatMap((team) => team.members.flatMap((member) => member.player?.id ?? [])))
     return {
       id: String(game.gameId), queue: liveQueueName(game.gameQueueConfigId), startedAt: game.gameStartTime || null, teams,
       hidden: players.filter((player) => asked.has(player.id) && !seen.has(player.id)).map((player) => ({ id: player.id, name: player.game_name })),
@@ -145,37 +148,9 @@ async function describe(
   }).sort((a, b) => (b.startedAt ?? Infinity) - (a.startedAt ?? Infinity) || a.id.localeCompare(b.id))
 }
 
-type Guess = { smite: boolean; past: { position: string; games: number; sameChampion: boolean }[] }
-
-/**
- * The likeliest position for each teammate, all different. Smite means jungle.
- * Otherwise it goes by where they played before, and above all by where they played this champion.
- */
-export function guessPositions(team: Guess[]): (string | null)[] {
-  const all = Object.keys(POSITIONS)
-  const scores = team.map(({ smite, past }) => {
-    const share = (position: string, games: Guess['past']) => {
-      const known = games.filter((one) => one.position in POSITIONS)
-      const total = known.reduce((sum, one) => sum + one.games, 0)
-      return total ? known.filter((one) => one.position === position).reduce((sum, one) => sum + one.games, 0) / total : 0
-    }
-    const same = past.filter((one) => one.sameChampion)
-    return all.map((position) => (smite === (position === 'JUNGLE') ? 0 : -10) + share(position, past) + 2 * share(position, same))
-  })
-  let best: { score: number; places: number[] } = { score: -Infinity, places: [] }
-  const place = (places: number[], score: number) => {
-    if (places.length === team.length) {
-      if (score > best.score) best = { score, places }
-      return
-    }
-    all.forEach((_, index) => {
-      if (!places.includes(index)) place([...places, index], score + scores[places.length][index])
-    })
-  }
-  place([], 0)
-  // Without Smite or a game in that position there is no reason to name one.
-  return team.map(({ smite, past }, index) => {
-    const position = all[best.places[index]]
-    return position && (smite ? position === 'JUNGLE' : past.some((one) => one.position === position)) ? position : null
-  })
+/** Adds up games by position. */
+function count(rows: { position: string; games: number }[]): Counts {
+  const counts: Counts = {}
+  for (const { position, games } of rows) counts[position] = (counts[position] ?? 0) + games
+  return counts
 }

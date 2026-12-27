@@ -2,45 +2,61 @@
 
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
-import { CHECK_EVERY, type Live, type LiveGame, type LivePlayer } from '../lib/live.ts'
+import { CHECK_EVERY, type Live, type LiveGame, type LiveMember, type LivePlayer, type LiveTeam } from '../lib/live.ts'
 import { POSITIONS, rankName } from '../lib/stats.ts'
 
 const list = new Intl.ListFormat('en-GB')
 
-/** Which side a team starts on, shown when friends play against each other. */
-const SIDES: Record<number, string> = { 100: 'Blue side', 200: 'Red side' }
+const details = ({ rank, record }: LivePlayer, champion: string | null) => [
+  rank && `${rankName(rank.tier, rank.division)}, ${rank.lp} LP`,
+  record && `${record.won}–${record.lost} on ${champion ?? 'this champion'} this season`,
+].filter(Boolean).join(' · ')
 
-function Player({ player }: { player: LivePlayer }) {
-  const details = [
-    player.position && `Probably ${POSITIONS[player.position]}`,
-    player.rank && `${rankName(player.rank.tier, player.rank.division)}, ${player.rank.lp} LP`,
-    player.record && `${player.record.won}–${player.record.lost} on ${player.champion} this season`,
-  ].filter(Boolean).join(' · ')
+function Member({ member }: { member?: LiveMember }) {
+  if (!member) return <span />
+  const { player } = member
+  const champion = member.champion ?? 'Unknown'
+  if (!player) return <span>{champion}</span>
   return (
-    <div className="live-player">
+    <span className="friend">
+      <strong>{champion}</strong>
       <Link href={`/player?player=${player.id}`} prefetch={false}>{player.name}</Link>
-      <strong>{player.champion}</strong>
-      {details && <small>{details}</small>}
-    </div>
+      <small>{details(player, member.champion)}</small>
+    </span>
   )
 }
 
 function Game({ game, now }: { game: LiveGame; now: number }) {
   const minute = game.startedAt === null ? null : Math.max(0, Math.floor((now - game.startedAt) / 60_000))
-  const ours = game.teams.filter((team) => team.players.length > 0)
-  const against = game.teams.filter((team) => !team.players.length).flatMap((team) => team.others)
+  const friends = (team: LiveTeam) => team.members.filter((member) => member.player).length
+  // The side with more friends comes first. In modes without positions, friends come before the others.
+  const teams = [...game.teams].sort((a, b) => friends(b) - friends(a)).map((team) => (
+    team.members[0]?.position ? team.members : [...team.members].sort((a, b) => Number(Boolean(b.player)) - Number(Boolean(a.player)))
+  ))
+  const lanes = teams.length === 2 && teams.every((team) => team[0]?.position)
+  const rows = Array.from({ length: Math.max(0, ...teams.map((team) => team.length)) }, (_, index) => teams.map((team) => team[index]))
   return (
     <section className="panel live-game">
       <h2><span>{game.queue}</span><span>{minute === null ? 'Loading' : `${minute} min`}</span></h2>
-      {ours.map((team) => (
-        <div key={team.id}>
-          {ours.length > 1 && <h3>{SIDES[team.id] ?? `Team ${team.id}`}</h3>}
-          {team.players.map((player) => <Player key={player.id} player={player} />)}
-          {team.others.length > 0 && <p>With {list.format(team.others)}</p>}
-        </div>
-      ))}
       {game.hidden.length > 0 && <p>{list.format(game.hidden.map((player) => player.name))} {game.hidden.length > 1 ? 'are' : 'is'} here too, but Riot hides the champion.</p>}
-      {against.length > 0 && <p>{ours.length ? 'Against' : 'Champions:'} {list.format(against)}</p>}
+      <div className="scroll">
+        <table>
+          <thead>
+            <tr>
+              {lanes && <th scope="col">Likely position</th>}
+              {teams.map((_, index) => <th key={index} scope="col">{teams.length > 2 ? `Team ${index + 1}` : index ? 'Against' : 'Team'}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, index) => (
+              <tr key={index}>
+                {lanes && <th scope="row">{POSITIONS[row[0].position!]}</th>}
+                {row.map((member, side) => <td key={side}><Member member={member} /></td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   )
 }
@@ -108,7 +124,7 @@ export function LiveGames({ initial }: { initial: Live | null }) {
       {games.length > 0 && <div className="live-games">{games.map((game) => <Game key={game.id} game={game} now={now} />)}</div>}
       <p className="quiet">
         {!live ? (failed ? 'Live games can’t be checked right now.' : 'Checking for live games…')
-          : games.length ? 'Live now, checked every minute. Riot doesn’t show scores or gold until the game ends.'
+          : games.length ? 'Live now, checked every minute. Riot doesn’t give positions, scores or gold during a game, so positions are worked out from champions and spells.'
           : missed.length ? null : 'Nobody is in a game right now.'}
         {missed.length > 0 && ` Riot gave no answer for ${list.format(missed)}.`}
       </p>
