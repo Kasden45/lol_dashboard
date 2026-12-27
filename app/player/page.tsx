@@ -1,11 +1,12 @@
 import Link from 'next/link'
+import { Fragment } from 'react'
 import { requireAccess } from '../../lib/access.ts'
 import { db } from '../../lib/db.ts'
 import { filterLink, readFilters, type Search } from '../../lib/filters.ts'
 import { readLines, readLpChanges, readPlayers, readRange, readRanks, readStats, TIME_ZONE, type LpChange } from '../../lib/games.ts'
 import { QUEUES } from '../../lib/riot.ts'
-import { formatStat, MIN_GAMES, standings, teamGames, type Player, type Standing } from '../../lib/stats.ts'
-import { championName, FilterBar, Header, queueName, Result, signed } from '../parts.tsx'
+import { formatStat, MIN_GAMES, SECTIONS, standings, teamGames, type Player, type Standing } from '../../lib/stats.ts'
+import { championName, FilterBar, Header, NoGames, queueName, Result, signed } from '../parts.tsx'
 
 const RECENT = 20
 const BARS = 40
@@ -92,7 +93,7 @@ export default async function PlayerPage({ searchParams }: { searchParams: Promi
   const teams = new Map(teamGames(lines).map((game) => [game.key, game]))
   const names = new Map(players.map((one: Player) => [one.id, one.name]))
   const compared = mine.length ? standings(player, players, lines, stats) : []
-  const best = compared.filter((standing) => standing.place === 1 && standing.of > 1).map((standing) => standing.stat.label.replace(/^[A-Z](?=[a-z])/, (letter) => letter.toLowerCase()))
+  const best = compared.filter((standing) => standing.place === 1 && standing.others.some((other) => other.value !== standing.value)).map((standing) => standing.stat.label.replace(/^[A-Z](?=[a-z])/, (letter) => letter.toLowerCase()))
   const rankText = ranks.toSorted((a, b) => ladderOrder(a.ladder) - ladderOrder(b.ladder))
     .map((rank) => `${QUEUES.find((queue) => queue.ladder === rank.ladder)?.name}: ${rankName(rank.tier, rank.division)}, ${rank.lp} LP`)
 
@@ -121,13 +122,21 @@ export default async function PlayerPage({ searchParams }: { searchParams: Promi
           {histories.map((changes, index) => changes.length > 0 && <LpHistory key={ladders[index].id} changes={changes} queue={ladders[index].name} />)}
         </div>
         {!mine.length ? (
-          <p className="panel">No games for these filters. Try a longer period or all queues.</p>
+          <NoGames path="/player" filters={{ ...filters, player: player.id }} player={player} />
         ) : (
           <div className="columns">
             <section className="panel" style={{ flex: '1 1 480px' }}>
               <h2>Against the group</h2>
               <p>Averages per game. Each small dot is another player with at least {MIN_GAMES} games, the large one is {player.name}. Further right is better.</p>
-              {compared.map((standing) => <Strip key={standing.stat.field} standing={standing} name={player.name} />)}
+              {Object.entries(SECTIONS).map(([section, title]) => {
+                const strips = compared.filter((standing) => standing.stat.section === section)
+                return strips.length > 0 && (
+                  <Fragment key={section}>
+                    <h3 className="group">{title}</h3>
+                    {strips.map((standing) => <Strip key={standing.stat.field} standing={standing} name={player.name} />)}
+                  </Fragment>
+                )
+              })}
             </section>
             <section className="panel table" style={{ flex: '1.2 1 540px' }}>
               <h2 style={{ padding: '12px 8px 8px' }}>Recent games</h2>

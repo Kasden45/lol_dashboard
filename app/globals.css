@@ -178,6 +178,55 @@ aside { flex: 1 1 290px; min-width: 0; display: flex; flex-direction: column; ga
 .bars > i { pointer-events: none; position: absolute; left: 0; right: 0; height: 1px; background: #9fc4c4; }
 .ends { display: flex; justify-content: space-between; gap: 12px; padding-top: 6px; font-size: 14px; color: var(--quiet); }
 
+.group { padding: 18px 0 6px; font: 700 20px/1.1 'Barlow Condensed', 'Arial Narrow', sans-serif; }
+
+.picker { padding: 4px 8px 8px; }
+.panel > .picker { margin: 4px 0; }
+.panel:not(.table) > .picker { padding-left: 0; padding-right: 0; }
+.picker > summary { display: inline-block; min-height: 44px; padding: 0 16px; border: 1px solid #4d8088; border-radius: 8px; line-height: 42px; list-style: none; }
+.picker > summary::-webkit-details-marker { display: none; }
+.picker > summary:hover { background: #1f5058; }
+.picker > summary::after { content: '▾'; margin-left: 10px; }
+.picker[open] > summary { margin-bottom: 10px; }
+.picker[open] > summary::after { content: '▴'; }
+.picker > summary > .quiet { margin-left: 8px; }
+.picker > div { display: flex; flex-wrap: wrap; gap: 10px 36px; }
+.picker > .choices { gap: 0; }
+.picker fieldset { flex: 1 1 200px; margin: 0; padding: 0; border: 0; }
+.picker legend { padding: 0; font-weight: 700; }
+.picker label { display: flex; align-items: center; gap: 10px; min-height: 36px; color: var(--soft); cursor: pointer; }
+.picker input { width: 20px; height: 20px; margin: 0; accent-color: var(--win); }
+.picker button { min-height: 36px; padding: 0; border: 0; background: none; color: var(--text); font-weight: 600; text-decoration: underline; cursor: pointer; }
+
+.positions { min-width: 860px; table-layout: fixed; border-spacing: 2px; }
+.positions :is(th, td) { padding: 8px 10px; border-bottom: 0; border-radius: 6px; }
+.positions :is(th, td):first-child { width: 150px; }
+.positions :is(th, td):nth-child(2) { width: 100px; }
+.positions tbody td:nth-child(n + 3) { background: #1a474e; }
+.positions tbody .empty { background: none !important; text-align: center; color: var(--quiet); }
+.positions tbody tr:last-child > :first-child { font-style: italic; }
+.share { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--soft); }
+.share > span { flex: 1; height: 8px; border-radius: 4px; background: var(--ground); overflow: hidden; }
+.share i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--text); }
+.value { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: 20px; line-height: 1.2; }
+.value small { color: #d6e8e6; }
+
+@media (max-width: 600px) {
+  .positions { min-width: 800px; }
+  .positions :is(th, td).pin { width: 100px; padding-left: 0; white-space: normal; }
+  .positions :is(th, td):nth-child(2) { width: 72px; white-space: normal; }
+}
+
+h3 { margin: 0; font: 700 20px/1.1 'Barlow Condensed', 'Arial Narrow', sans-serif; }
+.none { padding: 14px 8px; color: var(--soft); }
+.panel:not(.table) > .none { padding: 14px 0 0; }
+.draft { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 16px 28px; margin-top: 14px; }
+.draft > div > div { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); padding: 7px 0; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.draft h3 { padding-bottom: 8px; }
+.draft small { display: block; font-size: 13px; font-weight: 400; color: var(--quiet); }
+.filters.inner { padding: 0 8px 8px; }
+.filters.inner .choices { background: var(--ground); }
+
 .strip { display: grid; grid-template-columns: minmax(0, 104px) minmax(0, 1fr) 62px; align-items: center; gap: 12px; min-height: 48px; border-top: 1px solid var(--line); line-height: 1.15; }
 .panel > p + .strip { margin-top: 10px; }
 .strip > div:nth-child(2) { position: relative; height: 24px; margin: 0 9px; background: linear-gradient(#3a6b72, #3a6b72) center / 100% 2px no-repeat; }
@@ -201,3 +250,5 @@ aside { flex: 1 1 290px; min-width: 0; display: flex; flex-direction: column; ga
 .round i { display: block; height: 10px; }
 .round > div > :first-child i { margin-left: auto; border-radius: 4px 0 0 4px; background: var(--win); }
 .round > div > :last-child i { border-radius: 0 4px 4px 0; background: var(--loss); }
+
+.inline { text-decoration: underline; font-weight: 600; }

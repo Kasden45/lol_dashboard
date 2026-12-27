@@ -26,7 +26,15 @@ export type Stat = {
   /** Fewer is better. */
   low: boolean
   shown: boolean
+  section: Section
 }
+
+/** The groups that stats are sorted into. The leaderboard starts with the main ones. */
+export const SECTIONS = { main: 'Main', fighting: 'Fighting', lane: 'Lane and gold' } as const
+export type Section = keyof typeof SECTIONS
+
+/** Riot's names for the positions, in the usual order. */
+export const POSITIONS: Record<string, string> = { TOP: 'Top', JUNGLE: 'Jungle', MIDDLE: 'Mid', BOTTOM: 'Bot', UTILITY: 'Support' }
 
 export const isWorkedOut = (field: string) => field === 'wins' || field === 'kda'
 
@@ -54,7 +62,8 @@ export function statValue(stat: Stat, lines: Line[], total: boolean): number | n
 export function formatStat(stat: Stat, value: number, total: boolean): string {
   if (stat.style === 'percent') return `${Math.round(value)}%`
   if (value === 0 || (total && canTotal(stat)) || Math.abs(value) >= 100) return String(Math.round(value))
-  // Rare things, such as stolen buffs, need the second decimal to tell players apart.
+  // Rare things, such as stolen buffs, need more decimals to tell players apart. A pentakill needs the third.
+  if (stat.style === 'count' && Math.abs(value) < 0.095) return value.toFixed(3).replace(/0$/, '')
   return value.toFixed(stat.style === 'count' && Math.abs(value) < 1 ? 2 : 1)
 }
 
@@ -94,7 +103,12 @@ export function leaderboard(
     row.place = above && score(above) === score(row) ? above.place : index + 1
   })
   if (reverse) ranked.reverse()
-  const rest = rows.filter((row) => !canRank(row)).sort((a, b) => b.lines.length - a.lines.length)
+  // Without LP, players are ordered by win rate, those with enough games first.
+  const byRate = !stat || stat.field === 'wins'
+  const enough = (row: Row) => Number(row.lines.length >= MIN_GAMES)
+  const rate = (row: Row) => winRate(row.lines) ?? -1
+  const rest = rows.filter((row) => !canRank(row))
+    .sort((a, b) => (byRate ? enough(b) - enough(a) || rate(b) - rate(a) : 0) || b.lines.length - a.lines.length)
   return [...ranked, ...rest]
 }
 
@@ -148,4 +162,35 @@ export function duelRow(label: string, a: number, b: number, low: boolean, forma
     label, a: textA, b: textB, sizeA: (Math.max(0, a) / largest) * 100, sizeB: (Math.max(0, b) / largest) * 100,
     winner: textA === textB ? null : (low ? a < b : a > b) ? 'a' : 'b',
   }
+}
+
+export type PositionShare = { position: string; lines: Line[]; share: number }
+
+/** How a player's games split over the positions, in percent. Games where Riot names no position are left out. */
+export function positionShares(lines: Line[]): PositionShare[] {
+  const known = lines.filter((line) => line.position in POSITIONS)
+  return Object.keys(POSITIONS).map((position) => {
+    const mine = known.filter((line) => line.position === position)
+    return { position, lines: mine, share: known.length ? (mine.length / known.length) * 100 : 0 }
+  })
+}
+
+export type Pick = { key: string; playerId: number; champion: string; lines: Line[]; record: Tally }
+
+/** With fewer games than this, a win rate on a champion is mostly luck. */
+export const MIN_PICK_GAMES = 3
+
+/** Every champion each player played, most played first. "record" puts the best win rates first and too few games last. */
+export function picks(lines: Line[], order: 'games' | 'record' | 'net'): Pick[] {
+  const groups = new Map<string, Line[]>()
+  for (const line of lines) {
+    const key = `${line.playerId}-${line.champion}`
+    groups.set(key, [...(groups.get(key) ?? []), line])
+  }
+  const all = [...groups].map(([key, lines]): Pick => ({ key, playerId: lines[0].playerId, champion: lines[0].champion, lines, record: tally(lines) }))
+  const rate = (pick: Pick) => (pick.record.games < MIN_PICK_GAMES ? -1 : pick.record.rate!)
+  const net = (pick: Pick) => pick.record.won - pick.record.lost
+  return all.sort((a, b) =>
+    (order === 'record' ? rate(b) - rate(a) : order === 'net' ? net(b) - net(a) : 0)
+    || b.record.games - a.record.games || net(b) - net(a) || a.champion.localeCompare(b.champion))
 }

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { filterLink, readFilters } from '../lib/filters.ts'
-import { duelRow, formatStat, leaderboard, standings, statValue, tally, teamGames, type Line, type Player, type Stat } from '../lib/stats.ts'
+import { isOn, toggle } from '../lib/columns.ts'
+import { duelRow, formatStat, leaderboard, picks, positionShares, standings, statValue, tally, teamGames, type Line, type Player, type Stat } from '../lib/stats.ts'
 
 const player = (id: number): Player => ({ id, name: `P${id}`, tag: 'EUNE', friend: false })
-const stat = (field: string, extra: Partial<Stat> = {}): Stat => ({ field, label: field, what: '', inChallenges: true, style: 'count', low: false, shown: true, ...extra })
+const stat = (field: string, extra: Partial<Stat> = {}): Stat => ({ field, label: field, what: '', inChallenges: true, style: 'count', low: false, shown: true, section: 'main', ...extra })
 const STATS = [stat('soloKills'), stat('dodges'), stat('deaths', { low: true })]
 const line = (playerId: number, match: number, win: boolean, values: Line['values'] = {}, group = 1, teamId = 100): Line => ({
   matchId: `EUN1_${match}`, queueId: 420, endedAt: new Date(match * 1000), playerId, teamId, win, lp: null, champion: 'Ahri', position: 'MIDDLE', values, group,
@@ -28,6 +29,35 @@ test('fewest deaths come first, ties share a place, and reversing keeps the plac
 
 test('LP ranks everyone with a change, whatever their games', () => {
   assert.deepEqual(order(board([], 'lp')), [[3, 1], [1, 2], [2, null]])
+})
+
+test('without LP, players are ordered by win rate, those with enough games first', () => {
+  const lines = [line(1, 1, true), ...five(2, {}, false), ...five(3, {}).map((one, index) => ({ ...one, win: index < 2 }))]
+  const rows = leaderboard([1, 2, 3].map(player), lines, new Map(), STATS, { sort: 'lp', total: false, reverse: false })
+  assert.deepEqual(order(rows), [[3, null], [2, null], [1, null]])
+  const some = leaderboard([1, 2, 3].map(player), lines, new Map([[1, { change: -5, gained: 0, lost: 5 }]]), STATS, { sort: 'lp', total: false, reverse: false })
+  assert.deepEqual(order(some), [[1, 1], [3, null], [2, null]])
+})
+
+test('toggled columns differ from their default until toggled back', () => {
+  const toggled = toggle(toggle('', 'deaths'), 'goldPerMinute')
+  assert.deepEqual([isOn(toggled, 'deaths', true), isOn(toggled, 'goldPerMinute', false), isOn(toggled, 'kda', true), isOn(toggled, 'pentaKills', false)], [false, true, true, false])
+  assert.equal(toggle(toggle(toggled, 'deaths'), 'goldPerMinute'), '')
+})
+
+test('position shares leave out games without a position', () => {
+  const at = (position: string, match: number) => ({ ...line(1, match, true), position })
+  const shares = positionShares([at('TOP', 1), at('TOP', 2), at('TOP', 3), at('UTILITY', 4), at('', 5)])
+  assert.deepEqual(shares.map(({ share }) => share), [75, 0, 0, 0, 25])
+})
+
+test('champions can be ordered by games, by win rate with enough games, or by wins over losses', () => {
+  const on = (champion: string, results: string) => [...results].map((result, index) => ({ ...line(1, index, result === 'W'), champion }))
+  const lines = [...on('Ahri', 'WWLLLL'), ...on('Jinx', 'WWL'), ...on('Lux', 'W'), ...on('Vi', 'WWWWLL')]
+  const champions = (by: Parameters<typeof picks>[1]) => picks(lines, by).map((pick) => pick.champion)
+  assert.deepEqual(champions('games'), ['Vi', 'Ahri', 'Jinx', 'Lux'])
+  assert.deepEqual(champions('record'), ['Vi', 'Jinx', 'Ahri', 'Lux'])
+  assert.deepEqual(champions('net'), ['Vi', 'Jinx', 'Lux', 'Ahri'])
 })
 
 test('averages skip games where Riot left the field out', () => {
@@ -58,6 +88,7 @@ test('minutes, percentages and rare counts are shown in a readable way', () => {
   assert.equal(show(stat('kp', { style: 'percent' }), true), '46%')
   assert.equal(show(stat('steals'), false), '0.33')
   assert.equal(show(stat('steals'), true), '1')
+  assert.equal(formatStat(stat('pentaKills'), 0.004, false), '0.004')
 })
 
 test('a player is placed among those with enough games, and fewest deaths is first', () => {

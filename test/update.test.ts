@@ -12,7 +12,7 @@ let sql: Sql
 before(async () => {
   sql = connect(url)
   await sql`drop schema if exists lol cascade`
-  assert.deepEqual(await migrate(sql), ['001_init.sql', '002_seasons.sql', '003_stats.sql', '004_weekly.sql'])
+  assert.deepEqual(await migrate(sql), ['001_init.sql', '002_seasons.sql', '003_stats.sql', '004_weekly.sql', '005_more_stats.sql'])
 })
 after(() => sql.end())
 beforeEach(async () => {

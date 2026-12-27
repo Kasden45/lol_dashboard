@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { connect, type Sql } from '../lib/db.ts'
-import { readLines, readLp, readRange } from '../lib/games.ts'
+import { readLatest, readLines, readLp, readRange } from '../lib/games.ts'
 import { migrate } from '../lib/migrate.ts'
 import { saveMatch, saveRanks } from '../lib/update.ts'
 
@@ -54,4 +54,20 @@ test('games come with their stats, group size and LP, and remakes are left out',
   assert.equal((await readLines(sql, range, { queue: 440, games: 'all' })).length, 0)
   assert.equal((await readLines(sql, range, { queue: null, games: 'five' })).length, 0)
   assert.deepEqual((await readLp(sql, range, 'RANKED_SOLO_5x5')).byPlayer, new Map([[1, { change: 21, gained: 21, lost: 0 }]]))
+})
+
+test('the latest game is found with its season, for a queue, a player or a group', async () => {
+  const ended = new Date('2025-10-19T20:00Z')
+  await saveMatch(sql, {
+    metadata: { matchId: 'EUN1_3' },
+    info: {
+      queueId: 700, gameStartTimestamp: ended.getTime() - 1000, gameEndTimestamp: ended.getTime(), gameDuration: 1, gameVersion: '15',
+      participants: [{ puuid: 'a', teamId: 100, win: true }],
+    },
+  }, new Map([['a', 1]]))
+  const [{ back }] = await sql`select count(*)::int as back from lol.seasons where starts_at > ${ended} and starts_at <= now()`
+  assert.deepEqual({ ...await readLatest(sql, { queue: 700, games: 'all' }, 1) }, { endedAt: ended, seasonsBack: back })
+  assert.equal(await readLatest(sql, { queue: 700, games: 'all' }, 2), null)
+  assert.equal(await readLatest(sql, { queue: 700, games: 'together' }), null)
+  assert.equal((await readLatest(sql, { queue: null, games: 'together' }, 2))?.endedAt.toISOString(), '2026-12-23T12:00:00.000Z')
 })
