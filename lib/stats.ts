@@ -16,7 +16,7 @@ export type Line = {
 }
 export type Values = Record<string, number | null>
 
-/** A stat as the admin panel saves it. "wins" and "kda" are worked out, the others are Riot fields. */
+/** A stat as the admin panel saves it. Those in WORKED_OUT are worked out, the others are Riot fields. */
 export type Stat = {
   field: string
   label: string
@@ -40,7 +40,18 @@ export const POSITIONS: Record<string, string> = { TOP: 'Top', JUNGLE: 'Jungle',
 export const rankName = (tier: string, division: string) =>
   `${tier[0]}${tier.slice(1).toLowerCase()}${['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(tier) ? '' : ` ${division}`}`
 
-export const isWorkedOut = (field: string) => field === 'wins' || field === 'kda'
+type Ratio = { over: string[]; under: string[]; scale: number; decimals: number }
+
+/** Stats that divide one total by another, over all of a player's games, so that a long game counts for more. */
+const RATIOS: Record<string, Ratio> = {
+  minionsPerMinute: { over: ['totalMinionsKilled', 'neutralMinionsKilled'], under: ['timePlayed'], scale: 60, decimals: 1 },
+  damagePerGold: { over: ['totalDamageDealtToChampions'], under: ['goldEarned'], scale: 1, decimals: 2 },
+}
+/** The Riot fields that the ratios need. */
+export const RATIO_FIELDS = Object.values(RATIOS).flatMap(({ over, under }) => [...over, ...under])
+
+const WORKED_OUT = ['wins', 'kda', ...Object.keys(RATIOS)]
+export const isWorkedOut = (field: string) => WORKED_OUT.includes(field)
 
 /** Can also be shown as a total. */
 export const canTotal = (stat: Stat) => stat.style === 'count' || stat.style === 'minutes'
@@ -56,6 +67,12 @@ export const kda = (lines: Line[]) =>
 export function statValue(stat: Stat, lines: Line[], total: boolean): number | null {
   if (stat.field === 'wins') return winRate(lines)
   if (stat.field === 'kda') return kda(lines)
+  if (Object.hasOwn(RATIOS, stat.field)) {
+    const { over, under, scale } = RATIOS[stat.field]
+    const known = lines.filter((line) => [...over, ...under].every((field) => line.values[field] != null))
+    const add = (fields: string[]) => fields.reduce((total, field) => total + sum(known, field), 0)
+    return add(under) ? (add(over) / add(under)) * scale : null
+  }
   // Riot leaves some fields out of some games, and those games don't count towards the average.
   const known = lines.filter((line) => line.values[stat.field] != null)
   if (!known.length) return null
@@ -65,6 +82,7 @@ export function statValue(stat: Stat, lines: Line[], total: boolean): number | n
 
 export function formatStat(stat: Stat, value: number, total: boolean): string {
   if (stat.style === 'percent') return `${Math.round(value)}%`
+  if (Object.hasOwn(RATIOS, stat.field)) return value.toFixed(RATIOS[stat.field].decimals)
   if (value === 0 || (total && canTotal(stat)) || Math.abs(value) >= 100) return String(Math.round(value))
   // Rare things, such as stolen buffs, need more decimals to tell players apart. A pentakill needs the third.
   if (stat.style === 'count' && Math.abs(value) < 0.095) return value.toFixed(3).replace(/0$/, '')

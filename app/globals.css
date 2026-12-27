@@ -267,7 +267,7 @@ h3 { margin: 0; font: 700 20px/1.1 'Barlow Condensed', 'Arial Narrow', sans-seri
 .live-game tbody th { line-height: 32px; }
 .live-game td { color: var(--soft); }
 .champion { display: flex; gap: 10px; }
-.champion > :is(img, i) { flex: none; width: 32px; height: 32px; border-radius: 6px; background: var(--ground); }
+.icon { display: block; flex: none; width: 32px; height: 32px; border-radius: 6px; background: var(--ground); }
 .champion > span { min-width: 0; padding-top: 4px; line-height: 24px; }
 .friend { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; color: var(--text); }
 .friend a { color: var(--win); font-weight: 700; }
@@ -278,6 +278,6 @@ h3 { margin: 0; font: 700 20px/1.1 'Barlow Condensed', 'Arial Narrow', sans-seri
   .live-game thead th:first-child:nth-last-child(3) { width: 68px; }
   .live-game tbody th { font-size: 15px; }
   .champion { gap: 6px; }
-  .champion > :is(img, i) { width: 26px; height: 26px; margin-top: 3px; }
+  .champion > .icon { width: 26px; height: 26px; margin-top: 3px; }
   .friend small { margin-left: -32px; }
 }

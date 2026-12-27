@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
+import { ChampionIcon } from './champion-icon.tsx'
 import { CHECK_EVERY, type Live, type LiveGame, type LiveMember, type LivePlayer, type LiveTeam } from '../lib/live.ts'
 import { POSITIONS, rankName } from '../lib/stats.ts'
 
@@ -16,10 +17,7 @@ function Member({ member }: { member?: LiveMember }) {
   if (!member) return <span />
   const { player } = member
   const champion = member.champion ?? 'Unknown'
-  // The name is right beside the picture, so screen readers can skip it. A new champion's picture can be missing.
-  const icon = member.icon
-    ? <img src={member.icon} alt="" width={32} height={32} onError={(event) => { event.currentTarget.style.visibility = 'hidden' }} />
-    : <i />
+  const icon = <ChampionIcon src={member.icon} />
   if (!player) return <span className="champion">{icon}<span>{champion}</span></span>
   return (
     <span className="champion">

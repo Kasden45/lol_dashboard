@@ -1,11 +1,13 @@
 import Link from 'next/link'
 import { requireAccess } from '../../lib/access.ts'
+import { readIcons } from '../../lib/champions.ts'
 import { db } from '../../lib/db.ts'
 import { filterLink, readFilters, type Search } from '../../lib/filters.ts'
 import { readLines, readPlayers, readRange, readStats } from '../../lib/games.ts'
 import {
   formatStat, kda, MIN_GAMES, MIN_PICK_GAMES, picks, POSITIONS, positionShares, SECTIONS, statValue, winRate, type Line, type Section, type Stat,
 } from '../../lib/stats.ts'
+import { ChampionIcon } from '../champion-icon.tsx'
 import { championName, FilterBar, Header, NoGames } from '../parts.tsx'
 
 const SHOWN = 30
@@ -45,7 +47,7 @@ export default async function Champions({ searchParams }: { searchParams: Promis
   await requireAccess()
   const read = readFilters(await searchParams)
   const sql = db()
-  const [players, saved, range] = await Promise.all([readPlayers(sql), readStats(sql), readRange(sql, read)])
+  const [players, saved, range, icon] = await Promise.all([readPlayers(sql), readStats(sql), readRange(sql, read), readIcons()])
   const stats = saved.filter((stat) => stat.shown)
   const stat = stats.find((stat) => stat.field === read.sort) ?? stats.find((stat) => stat.field === 'wins') ?? stats[0]
   const chosen = players.find((player) => player.id === read.player)
@@ -118,7 +120,7 @@ export default async function Champions({ searchParams }: { searchParams: Promis
                         <h3>{name}</h3>
                         {best.map((pick) => (
                           <div key={pick.key}>
-                            <span>{championName(pick.champion)}<small>{names.get(pick.playerId)}</small></span>
+                            <span className="who"><ChampionIcon src={icon(pick.champion)} /><span>{championName(pick.champion)}<small>{names.get(pick.playerId)}</small></span></span>
                             <span><strong>{pick.record.won}–{pick.record.lost}</strong></span>
                           </div>
                         ))}
@@ -163,7 +165,7 @@ export default async function Champions({ searchParams }: { searchParams: Promis
                         const value = extra ? statValue(extra, pick.lines, false) : null
                         return (
                           <tr key={pick.key} className={pick.record.games < MIN_PICK_GAMES ? 'unranked' : undefined}>
-                            <th scope="row" className="left pin"><span className="who"><span>{championName(pick.champion)}<small>{names.get(pick.playerId)}</small></span></span></th>
+                            <th scope="row" className="left pin"><span className="who"><ChampionIcon src={icon(pick.champion)} /><span>{championName(pick.champion)}<small>{names.get(pick.playerId)}</small></span></span></th>
                             <td>{pick.record.games}</td>
                             <td>{pick.record.won} – {pick.record.lost}</td>
                             <td><strong>{percent(winRate(pick.lines)!)}</strong></td>

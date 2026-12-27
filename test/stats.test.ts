@@ -27,6 +27,18 @@ test('fewest deaths come first, ties share a place, and reversing keeps the plac
   assert.deepEqual(order(board(lines, 'deaths', { reverse: true })), [[1, 3], [3, 1], [2, 1]])
 })
 
+test('minions per minute and damage per gold divide totals, and skip games where Riot left a field out', () => {
+  const lines = [
+    line(1, 1, true, { totalMinionsKilled: 100, neutralMinionsKilled: 20, timePlayed: 1200, totalDamageDealtToChampions: 10_000, goldEarned: 10_000 }),
+    line(1, 2, true, { totalMinionsKilled: 270, neutralMinionsKilled: 30, timePlayed: 2400, totalDamageDealtToChampions: 35_000, goldEarned: 20_000 }),
+    line(1, 3, true, { totalMinionsKilled: 50 }),
+  ]
+  const [minions, damage] = ['minionsPerMinute', 'damagePerGold'].map((field) => stat(field, { style: 'rate' }))
+  assert.equal(formatStat(minions, statValue(minions, lines, false)!, false), '7.0')
+  assert.equal(formatStat(damage, statValue(damage, lines, true)!, true), '1.50')
+  assert.equal(statValue(damage, lines.slice(2), false), null)
+})
+
 test('LP ranks everyone with a change, whatever their games', () => {
   assert.deepEqual(order(board([], 'lp')), [[3, 1], [1, 2], [2, null]])
 })
