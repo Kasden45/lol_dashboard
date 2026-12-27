@@ -9,19 +9,26 @@ const list = new Intl.ListFormat('en-GB')
 
 const details = ({ rank, record }: LivePlayer, champion: string | null) => [
   rank && `${rankName(rank.tier, rank.division)}, ${rank.lp} LP`,
-  record && `${record.won}–${record.lost} on ${champion ?? 'this champion'} this season`,
+  record && `${record.won}–${record.lost} on ${champion ?? 'this champion'}`,
 ].filter(Boolean).join(' · ')
 
 function Member({ member }: { member?: LiveMember }) {
   if (!member) return <span />
   const { player } = member
   const champion = member.champion ?? 'Unknown'
-  if (!player) return <span>{champion}</span>
+  // The name is right beside the picture, so screen readers can skip it. A new champion's picture can be missing.
+  const icon = member.icon
+    ? <img src={member.icon} alt="" width={32} height={32} onError={(event) => { event.currentTarget.style.visibility = 'hidden' }} />
+    : <i />
+  if (!player) return <span className="champion">{icon}<span>{champion}</span></span>
   return (
-    <span className="friend">
-      <strong>{champion}</strong>
-      <Link href={`/player?player=${player.id}`} prefetch={false}>{player.name}</Link>
-      <small>{details(player, member.champion)}</small>
+    <span className="champion">
+      {icon}
+      <span className="friend">
+        <strong>{champion}</strong>
+        <Link href={`/player?player=${player.id}`} prefetch={false}>{player.name}</Link>
+        <small>{details(player, member.champion)}</small>
+      </span>
     </span>
   )
 }
@@ -124,7 +131,7 @@ export function LiveGames({ initial }: { initial: Live | null }) {
       {games.length > 0 && <div className="live-games">{games.map((game) => <Game key={game.id} game={game} now={now} />)}</div>}
       <p className="quiet">
         {!live ? (failed ? 'Live games can’t be checked right now.' : 'Checking for live games…')
-          : games.length ? 'Live now, checked every minute. Riot doesn’t give positions, scores or gold during a game, so positions are worked out from champions and spells.'
+          : games.length ? 'Live now, checked every minute. Records are from this season. Riot doesn’t give positions, scores or gold during a game, so positions are worked out from champions and spells.'
           : missed.length ? null : 'Nobody is in a game right now.'}
         {missed.length > 0 && ` Riot gave no answer for ${list.format(missed)}.`}
       </p>

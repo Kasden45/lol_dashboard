@@ -1,3 +1,4 @@
+import type { Champion } from './champions.ts'
 import type { Sql } from './db.ts'
 import { QUEUES, type ActiveGame, type Riot } from './riot.ts'
 import { assignPositions, type Counts } from './positions.ts'
@@ -14,6 +15,8 @@ export type LivePlayer = {
 export type LiveMember = {
   /** Null when the name isn't known, which only happens while Riot's champion list can't be read. */
   champion: string | null
+  /** The address of the champion's picture. */
+  icon: string | null
   /** Worked out, because Riot doesn't give it. Null outside Summoner's Rift. */
   position: string | null
   player: LivePlayer | null
@@ -54,7 +57,7 @@ export async function readLive(sql: Sql, now = Date.now()): Promise<Live | null>
 }
 
 /** Asks Riot who is playing, unless that was done moments ago. However many people have the page open, Riot is asked once. */
-export async function checkLive(sql: Sql, riot: Pick<Riot, 'activeGame'>, championNames: () => Promise<Map<number, string>>): Promise<Live | null> {
+export async function checkLive(sql: Sql, riot: Pick<Riot, 'activeGame'>, readChampions: () => Promise<Map<number, Champion>>): Promise<Live | null> {
   const players = await sql<{ id: number; game_name: string; puuid: string }[]>`
     select id, game_name, puuid from lol.players where puuid is not null order by kind desc, lower(game_name)`
   // One request per player each time. With more than 10 players the checks spread out, to leave requests for the updates.
@@ -77,7 +80,7 @@ export async function checkLive(sql: Sql, riot: Pick<Riot, 'activeGame'>, champi
       missed.push(player.game_name)
     }
   }))
-  const games = found.size ? await describe(sql, [...found.values()], players, championNames) : []
+  const games = found.size ? await describe(sql, [...found.values()], players, readChampions) : []
   await sql`update lol.live set checked_at = now(), games = ${sql.json(games)}, missed = ${sql.json(missed)}`
   return readLive(sql)
 }
@@ -86,9 +89,9 @@ type Tracked = { id: number; game_name: string; puuid: string }
 type Past = { player_id: number; champion_id: number; champion: string; position: string; games: number; season_won: number; season_lost: number }
 
 async function describe(
-  sql: Sql, found: { game: ActiveGame; asked: Set<number> }[], players: Tracked[], championNames: () => Promise<Map<number, string>>,
+  sql: Sql, found: { game: ActiveGame; asked: Set<number> }[], players: Tracked[], readChampions: () => Promise<Map<number, Champion>>,
 ): Promise<LiveGame[]> {
-  const [past, ranks, usual, names] = await Promise.all([
+  const [past, ranks, usual, champions] = await Promise.all([
     sql<Past[]>`
       select p.player_id, d."championId" as champion_id, max(d."championName") as champion, d."teamPosition" as position,
         count(*)::int as games,
@@ -102,13 +105,13 @@ async function describe(
       select distinct on (player_id, queue_type) player_id, queue_type, tier, division, lp
       from lol.rank_readings order by player_id, queue_type, read_at desc`,
     sql<{ champion_id: number; position: string; games: number }[]>`select champion_id, position, games from lol.champion_positions`,
-    championNames().catch((error) => {
-      console.error('Champion names:', error instanceof Error ? error.message : error)
-      return new Map<number, string>()
+    readChampions().catch((error) => {
+      console.error('Champions:', error instanceof Error ? error.message : error)
+      return new Map<number, Champion>()
     }),
   ])
   // The group's own games also name champions, for when Riot's list can't be read.
-  const championName = (id: number) => names.get(id) ?? past.find((row) => row.champion_id === id)?.champion ?? null
+  const championName = (id: number) => champions.get(id)?.name ?? past.find((row) => row.champion_id === id)?.champion ?? null
 
   return found.map(({ game, asked }) => {
     const ladder = QUEUES.find((queue) => queue.id === game.gameQueueConfigId)?.ladder
@@ -129,7 +132,7 @@ async function describe(
         const lost = same.reduce((sum, row) => sum + row.season_lost, 0)
         const rank = player && ranks.find((row) => row.player_id === player.id && row.queue_type === ladder)
         return {
-          champion: championName(championId), position: positions?.[index] ?? null,
+          champion: championName(championId), icon: champions.get(championId)?.icon ?? null, position: positions?.[index] ?? null,
           player: player ? {
             id: player.id, name: player.game_name,
             rank: rank ? { tier: rank.tier, division: rank.division, lp: rank.lp } : null,

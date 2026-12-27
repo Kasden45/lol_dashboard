@@ -34,7 +34,8 @@ const flex: ActiveGame = {
     member('v', 200, 2, 12),
   ],
 }
-const names = async () => new Map([[103, 'Ahri'], [64, 'Lee Sin'], [412, 'Thresh'], [222, 'Jinx'], [54, 'Malphite'], [2, 'Olaf']])
+const icon = (name: string) => `https://icons/${name}.png`
+const names = async () => new Map(([[103, 'Ahri'], [64, 'Lee Sin'], [412, 'Thresh'], [222, 'Jinx'], [54, 'Malphite'], [2, 'Olaf']] as const).map(([id, name]) => [id as number, { name, icon: icon(name) }]))
 const riot = (games: Record<string, ActiveGame | Error | null>) => {
   const asked: string[] = []
   return { asked, async activeGame(puuid: string) {
@@ -51,12 +52,12 @@ test('friends in the same game share one entry with champion, position, rank and
   const [game] = live!.games
   assert.equal(game.queue, 'Flex')
   assert.equal(game.startedAt, 1_000)
-  const other = (champion: string, position: string | null) => ({ champion, position, player: null })
+  const other = (champion: string, position: string | null) => ({ champion, icon: icon(champion), position, player: null })
   assert.deepEqual(game.teams, [
     { id: 100, members: [
       other('Malphite', 'TOP'),
-      { champion: 'Lee Sin', position: 'JUNGLE', player: { id: 2, name: 'Bob', rank: null, record: null } },
-      { champion: 'Ahri', position: 'MIDDLE', player: { id: 1, name: 'Ann', rank: { tier: 'GOLD', division: 'II', lp: 45 }, record: { won: 1, lost: 0 } } },
+      { champion: 'Lee Sin', icon: icon('Lee Sin'), position: 'JUNGLE', player: { id: 2, name: 'Bob', rank: null, record: null } },
+      { champion: 'Ahri', icon: icon('Ahri'), position: 'MIDDLE', player: { id: 1, name: 'Ann', rank: { tier: 'GOLD', division: 'II', lp: 45 }, record: { won: 1, lost: 0 } } },
       other('Jinx', 'BOTTOM'),
       other('Thresh', 'UTILITY'),
     ] },
@@ -82,6 +83,7 @@ test('one failed answer does not hide the other games, and names are still found
   const live = await checkLive(sql, riot({ a: flex, c: new RiotError(500, '/') }), async () => { throw new Error('down') })
   assert.deepEqual(live!.missed, ['Cid'])
   assert.deepEqual(live!.games[0].teams[0].members.map((member) => member.champion), [null, null, 'Ahri', null, null])
+  assert.equal(live!.games[0].teams[0].members[2].icon, null)
 })
 
 test('a player who hides their name is listed without a champion', async () => {

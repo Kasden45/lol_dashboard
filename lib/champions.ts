@@ -7,9 +7,11 @@ const load = async (path: string) => {
   return response.json()
 }
 
-/** Champion names by Riot's number, from Riot's own list of game data. */
-export async function championNames(): Promise<Map<number, string>> {
+export type Champion = { name: string; icon: string }
+
+/** Champions by Riot's number, from Riot's own list of game data. */
+export async function readChampions(): Promise<Map<number, Champion>> {
   const [version] = (await load('/api/versions.json')) as string[]
-  const { data } = (await load(`/cdn/${version}/data/en_US/champion.json`)) as { data: Record<string, { key: string; name: string }> }
-  return new Map(Object.values(data).map((champion) => [Number(champion.key), champion.name]))
+  const { data } = (await load(`/cdn/${version}/data/en_US/champion.json`)) as { data: Record<string, { key: string; name: string; image: { full: string } }> }
+  return new Map(Object.values(data).map(({ key, name, image }) => [Number(key), { name, icon: `${DATA_DRAGON}/cdn/${version}/img/champion/${image.full}` }]))
 }
