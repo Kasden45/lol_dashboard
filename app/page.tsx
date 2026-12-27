@@ -4,11 +4,13 @@ import { requireAccess } from '../lib/access.ts'
 import { COLUMNS_COOKIE, isOn } from '../lib/columns.ts'
 import { db } from '../lib/db.ts'
 import { filterLink, readFilters, type Search } from '../lib/filters.ts'
+import { readLive } from '../lib/live.ts'
 import { readLines, readLp, readPlayers, readRange, readStats, TIME_ZONE } from '../lib/games.ts'
 import { QUEUES } from '../lib/riot.ts'
 import { formatStat, isWorkedOut, leaderboard, MIN_GAMES, POSITIONS, SECTIONS, type Row, type Section } from '../lib/stats.ts'
 import { challengeRule, readWeek } from '../lib/weekly.ts'
 import { ColumnPicker } from './columns.tsx'
+import { LiveGames } from './live.tsx'
 import { FilterBar, Header, NoGames, Result, signed } from './parts.tsx'
 
 function mainRole(row: Row): string | undefined {
@@ -27,11 +29,12 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
   const showLp = lpQueue.ladder !== null && filters.games === 'all'
   const [range, saved] = await Promise.all([readRange(sql, filters), readStats(sql)])
   const stats = saved.filter((stat) => stat.shown)
-  const [players, lines, lp, week] = await Promise.all([
+  const [players, lines, lp, week, live] = await Promise.all([
     readPlayers(sql),
     readLines(sql, range, filters, stats),
     showLp ? readLp(sql, range, lpQueue.ladder!) : null,
     readWeek(sql, 0),
+    readLive(sql),
   ])
   const toggled = (await cookies()).get(COLUMNS_COOKIE)?.value ?? ''
   const columns = stats.filter((stat) => isOn(toggled, stat.field, stat.section === 'main'))
@@ -60,6 +63,7 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
     <>
       <Header path="/" filters={filters} />
       <main>
+        <LiveGames initial={live} />
         <h1>{headline}</h1>
         <FilterBar path="/" filters={filters} range={range} />
         {!lines.length && <NoGames path="/" filters={filters} />}

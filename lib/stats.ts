@@ -36,6 +36,10 @@ export type Section = keyof typeof SECTIONS
 /** Riot's names for the positions, in the usual order. */
 export const POSITIONS: Record<string, string> = { TOP: 'Top', JUNGLE: 'Jungle', MIDDLE: 'Mid', BOTTOM: 'Bot', UTILITY: 'Support' }
 
+/** A rank as people write it. Master and above have no divisions. */
+export const rankName = (tier: string, division: string) =>
+  `${tier[0]}${tier.slice(1).toLowerCase()}${['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(tier) ? '' : ` ${division}`}`
+
 export const isWorkedOut = (field: string) => field === 'wins' || field === 'kda'
 
 /** Can also be shown as a total. */

@@ -5,7 +5,7 @@ import { db } from '../../lib/db.ts'
 import { filterLink, readFilters, type Search } from '../../lib/filters.ts'
 import { readLines, readLpChanges, readPlayers, readRange, readRanks, readStats, TIME_ZONE, type LpChange } from '../../lib/games.ts'
 import { QUEUES } from '../../lib/riot.ts'
-import { formatStat, MIN_GAMES, SECTIONS, standings, teamGames, type Player, type Standing } from '../../lib/stats.ts'
+import { formatStat, MIN_GAMES, rankName, SECTIONS, standings, teamGames, type Player, type Standing } from '../../lib/stats.ts'
 import { championName, FilterBar, Header, NoGames, queueName, Result, signed } from '../parts.tsx'
 
 const RECENT = 20
@@ -13,8 +13,6 @@ const BARS = 40
 
 const day = (date: Date) => date.toLocaleDateString('en-GB', { timeZone: TIME_ZONE, day: 'numeric', month: 'short' })
 const ordinal = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`
-const rankName = (tier: string, division: string) =>
-  `${tier[0]}${tier.slice(1).toLowerCase()}${['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(tier) ? '' : ` ${division}`}`
 
 /** The running LP total as bars from zero, at most BARS of them. */
 function LpHistory({ changes, queue }: { changes: LpChange[]; queue: string }) {

@@ -24,6 +24,17 @@ export type Match = {
   }
 }
 
+/** A game being played. Riot leaves out positions, scores and gold, and the IDs of players who hide their name. */
+export type ActiveGame = {
+  gameId: number
+  mapId: number
+  gameMode: string
+  gameQueueConfigId?: number
+  /** 0 while the game loads. */
+  gameStartTime: number
+  participants: { puuid?: string | null; teamId: number; championId: number; spell1Id: number; spell2Id: number }[]
+}
+
 export class RiotError extends Error {
   status: number
   constructor(status: number, path: string) {
@@ -35,10 +46,11 @@ export class RiotError extends Error {
 /** There is no time left for another request in this run. */
 export class OutOfTime extends Error {}
 
-// A personal key allows 20 requests a second and 100 every 2 minutes. Stay a little below both.
+// A personal key allows 20 requests a second and 100 every 2 minutes. Stay below both,
+// with room for the main page, which asks about live games while an update runs.
 const LIMITS = [
   { requests: 18, ms: 1_050 },
-  { requests: 95, ms: 121_000 },
+  { requests: 78, ms: 121_000 },
 ]
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -76,6 +88,16 @@ export class Riot {
     return this.get<Match>(REGION, `/lol/match/v5/matches/${id}`)
   }
 
+  /** The game a player is in right now, or null. */
+  async activeGame(puuid: string): Promise<ActiveGame | null> {
+    try {
+      return await this.get<ActiveGame>(PLATFORM, `/lol/spectator/v5/active-games/by-summoner/${puuid}`)
+    } catch (error) {
+      if (error instanceof RiotError && error.status === 404) return null
+      throw error
+    }
+  }
+
   /** Every match in a queue, newest first, or only those that started after `since`. */
   async matchIds(puuid: string, queue: number, since?: Date): Promise<string[]> {
     const ids: string[] = []
@@ -107,7 +129,7 @@ export class Riot {
         continue
       }
       const retry = response.status === 429 || response.status >= 500
-      if (!retry || attempt === 3) throw new RiotError(response.status, path.replace(/by-puuid\/[^/?]+/, 'by-puuid/…'))
+      if (!retry || attempt === 3) throw new RiotError(response.status, path.replace(/by-(puuid|summoner)\/[^/?]+/, 'by-$1/…'))
       await this.wait(1_000 * (Number(response.headers.get('retry-after')) || 2 * attempt))
     }
   }
