@@ -250,3 +250,5 @@ h3 { margin: 0; font: 700 20px/1.1 'Barlow Condensed', 'Arial Narrow', sans-seri
 .round i { display: block; height: 10px; }
 .round > div > :first-child i { margin-left: auto; border-radius: 4px 0 0 4px; background: var(--win); }
 .round > div > :last-child i { border-radius: 0 4px 4px 0; background: var(--loss); }
+
+.inline { text-decoration: underline; font-weight: 600; }

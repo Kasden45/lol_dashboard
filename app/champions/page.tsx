@@ -6,7 +6,7 @@ import { readLines, readPlayers, readRange, readStats } from '../../lib/games.ts
 import {
   formatStat, kda, MIN_GAMES, MIN_PICK_GAMES, picks, POSITIONS, positionShares, SECTIONS, statValue, winRate, type Line, type Section, type Stat,
 } from '../../lib/stats.ts'
-import { championName, FilterBar, Header } from '../parts.tsx'
+import { championName, FilterBar, Header, NoGames } from '../parts.tsx'
 
 const SHOWN = 30
 const FIVE_PICKS = 5
@@ -70,7 +70,7 @@ export default async function Champions({ searchParams }: { searchParams: Promis
         <h1>{headline}</h1>
         <FilterBar path="/champions" filters={filters} range={range} />
         {!lines.length || !stat ? (
-          <p className="panel">No games for these filters. Try a longer period or all queues.</p>
+          <NoGames path="/champions" filters={filters} />
         ) : (
           <>
             <section className="panel" id="positions">

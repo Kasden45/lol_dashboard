@@ -6,7 +6,7 @@ import { filterLink, readFilters, type Search } from '../../lib/filters.ts'
 import { readLines, readLpChanges, readPlayers, readRange, readRanks, readStats, TIME_ZONE, type LpChange } from '../../lib/games.ts'
 import { QUEUES } from '../../lib/riot.ts'
 import { formatStat, MIN_GAMES, SECTIONS, standings, teamGames, type Player, type Standing } from '../../lib/stats.ts'
-import { championName, FilterBar, Header, queueName, Result, signed } from '../parts.tsx'
+import { championName, FilterBar, Header, NoGames, queueName, Result, signed } from '../parts.tsx'
 
 const RECENT = 20
 const BARS = 40
@@ -122,7 +122,7 @@ export default async function PlayerPage({ searchParams }: { searchParams: Promi
           {histories.map((changes, index) => changes.length > 0 && <LpHistory key={ladders[index].id} changes={changes} queue={ladders[index].name} />)}
         </div>
         {!mine.length ? (
-          <p className="panel">No games for these filters. Try a longer period or all queues.</p>
+          <NoGames path="/player" filters={{ ...filters, player: player.id }} player={player} />
         ) : (
           <div className="columns">
             <section className="panel" style={{ flex: '1 1 480px' }}>

@@ -3,7 +3,7 @@ import { db } from '../../lib/db.ts'
 import { readFilters, type Search } from '../../lib/filters.ts'
 import { readLines, readPlayers, readRange, TIME_ZONE } from '../../lib/games.ts'
 import { kda, sum, tally, teamGames, winRate, type Player, type TeamGame } from '../../lib/stats.ts'
-import { championName, FilterBar, Header, queueName, Result, signed } from '../parts.tsx'
+import { championName, FilterBar, Header, NoGames, queueName, Result, signed } from '../parts.tsx'
 
 const SHOWN = 30
 const SIZES = [[5, 'Five of you'], [4, 'Four of you'], [3, 'Three of you'], [2, 'Duo']] as const
@@ -79,7 +79,7 @@ export default async function Together({ searchParams }: { searchParams: Promise
         <h1>{headline}</h1>
         <FilterBar path="/together" filters={filters} range={range} />
         {!games.length ? (
-          <p className="panel">No shared games for these filters. Try a longer period or all queues.</p>
+          <NoGames path="/together" filters={filters} />
         ) : (
           <>
             <section className="panel sizes" aria-label="Record by group size">

@@ -9,7 +9,7 @@ import { QUEUES } from '../lib/riot.ts'
 import { formatStat, isWorkedOut, leaderboard, MIN_GAMES, POSITIONS, SECTIONS, type Row, type Section } from '../lib/stats.ts'
 import { challengeRule, readWeek } from '../lib/weekly.ts'
 import { ColumnPicker } from './columns.tsx'
-import { FilterBar, Header, Result, signed } from './parts.tsx'
+import { FilterBar, Header, NoGames, Result, signed } from './parts.tsx'
 
 function mainRole(row: Row): string | undefined {
   const counts = new Map<string, number>()
@@ -62,6 +62,7 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
       <main>
         <h1>{headline}</h1>
         <FilterBar path="/" filters={filters} range={range} />
+        {!lines.length && <NoGames path="/" filters={filters} />}
         <div className="columns">
         <section className="panel table board" aria-label="Leaderboard">
           <ColumnPicker toggled={toggled} groups={(Object.keys(SECTIONS) as Section[]).map((section) => ({
