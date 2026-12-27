@@ -90,7 +90,7 @@ export async function NoGames({ path, filters, player }: { path: Path; filters: 
   if (!latest) return <p className="panel">No {kind} saved{whose} at all.</p>
   return (
     <p className="panel">
-      No {kind}{whose} in this period. The latest was on {latest.endedAt.toLocaleDateString('en-GB', { timeZone: TIME_ZONE, day: 'numeric', month: 'long', year: 'numeric' })}.{' '}
+      No {kind}{whose} in this period. The latest one Riot provides is from {latest.endedAt.toLocaleDateString('en-GB', { timeZone: TIME_ZONE, day: 'numeric', month: 'long', year: 'numeric' })}.{' '}
       <Link className="inline" href={filterLink(path, filters, { period: 'season', back: latest.seasonsBack })} prefetch={false}>Show that season</Link>
     </p>
   )
