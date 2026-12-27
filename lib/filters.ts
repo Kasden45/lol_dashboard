@@ -1,4 +1,5 @@
 import { QUEUES } from './riot.ts'
+import { POSITIONS } from './stats.ts'
 
 export type Period = 'week' | 'month' | 'season'
 export type Filters = {
@@ -16,10 +17,14 @@ export type Filters = {
   /** The player whose page is open, or the left one in a comparison. */
   player: number | null
   rival: number | null
+  /** One of Riot's position names, or null for all of them. */
+  position: string | null
+  /** How the champions are listed. */
+  order: 'games' | 'record'
 }
 export type Search = Record<string, string | string[] | undefined>
 
-const DEFAULTS: Filters = { period: 'week', back: 0, games: 'all', queue: null, who: 'everyone', total: false, sort: 'lp', reverse: false, player: null, rival: null }
+const DEFAULTS: Filters = { period: 'week', back: 0, games: 'all', queue: null, who: 'everyone', total: false, sort: 'lp', reverse: false, player: null, rival: null, position: null, order: 'games' }
 
 const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
   allowed.includes(value as T) ? (value as T) : fallback
@@ -40,6 +45,8 @@ export function readFilters(search: Search): Filters {
     reverse: search.reverse === 'true',
     player: readId(search.player),
     rival: readId(search.rival),
+    position: typeof search.position === 'string' && Object.hasOwn(POSITIONS, search.position) ? search.position : null,
+    order: pick(search.order, ['games', 'record'], DEFAULTS.order),
   }
 }
 

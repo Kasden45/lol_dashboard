@@ -58,7 +58,7 @@ test('a stat added from a Riot field also covers past games', async () => {
 })
 
 test('stats keep how they are worked out, but can be renamed and hidden', async () => {
-  await saveStat(sql, { field: 'wins', label: ' Wins ', what: '', style: 'count', low: false, shown: false })
+  await saveStat(sql, { field: 'wins', label: ' Wins ', what: '', style: 'count', low: false, shown: false, section: 'lane' })
   const [wins] = await readStats(sql)
   assert.deepEqual([wins.label, wins.style, wins.shown], ['Wins', 'percent', false])
   await assert.rejects(saveStat(sql, { ...wins, label: ' ' }), /needs a name/)

@@ -1,10 +1,11 @@
 import Link from 'next/link'
+import { Fragment } from 'react'
 import { requireAccess } from '../../lib/access.ts'
 import { db } from '../../lib/db.ts'
 import { filterLink, readFilters, type Search } from '../../lib/filters.ts'
 import { readLines, readLp, readPlayers, readRange, readStats } from '../../lib/games.ts'
 import { QUEUES } from '../../lib/riot.ts'
-import { duelRow, formatStat, statValue, tally, teamGames, type Player } from '../../lib/stats.ts'
+import { duelRow, formatStat, SECTIONS, statValue, tally, teamGames, type Player } from '../../lib/stats.ts'
 import { FilterBar, Header, signed } from '../parts.tsx'
 
 export default async function Duel({ searchParams }: { searchParams: Promise<Search> }) {
@@ -26,13 +27,14 @@ export default async function Duel({ searchParams }: { searchParams: Promise<Sea
   ])
   const [linesA, linesB] = [a, b].map((player) => lines.filter((line) => line.playerId === player.id))
   const [lpA, lpB] = [a, b].map((player) => lp?.byPlayer.get(player.id)?.change)
-  const rows = !linesA.length || !linesB.length ? [] : [
-    ...(lpA !== undefined && lpB !== undefined ? [duelRow(`LP, ${lpQueue.name}`, lpA, lpB, false, signed)] : []),
-    ...stats.flatMap((stat) => {
+  const groups = !linesA.length || !linesB.length ? [] : Object.entries(SECTIONS).map(([section, title]) => ({ title, rows: [
+    ...(section === 'main' && lpA !== undefined && lpB !== undefined ? [duelRow(`LP, ${lpQueue.name}`, lpA, lpB, false, signed)] : []),
+    ...stats.filter((stat) => stat.section === section).flatMap((stat) => {
       const [valueA, valueB] = [statValue(stat, linesA, false), statValue(stat, linesB, false)]
       return valueA === null || valueB === null ? [] : [duelRow(stat.label, valueA, valueB, stat.low, (value) => formatStat(stat, value, false))]
     }),
-  ]
+  ] })).filter((group) => group.rows.length > 0)
+  const rows = groups.flatMap((group) => group.rows)
   const [winsA, winsB] = (['a', 'b'] as const).map((side) => rows.filter((row) => row.winner === side).length)
   const together = tally(teamGames(lines).filter((game) => [a, b].every((player) => game.lines.some((line) => line.playerId === player.id))))
   const verdict = !rows.length ? 'Not enough games to compare'
@@ -68,16 +70,21 @@ export default async function Duel({ searchParams }: { searchParams: Promise<Sea
               <div>{a.name}<span className="huge blue">{winsA}</span></div>
               <div>{b.name}<span className="huge red">{winsB}</span></div>
             </div>
-            {rows.map((row) => (
-              <div key={row.label} className="round">
-                <span className={row.winner === 'b' ? 'behind' : undefined}>{row.a}</span>
-                <strong>{row.label}</strong>
-                <span className={row.winner === 'a' ? 'behind' : undefined}>{row.b}</span>
-                <div aria-hidden="true">
-                  <div><i style={{ width: `${row.sizeA}%`, opacity: row.winner === 'b' ? 0.45 : 1 }} /></div>
-                  <div><i style={{ width: `${row.sizeB}%`, opacity: row.winner === 'a' ? 0.45 : 1 }} /></div>
-                </div>
-              </div>
+            {groups.map((group) => (
+              <Fragment key={group.title}>
+                <h3 className="group">{group.title}</h3>
+                {group.rows.map((row) => (
+                  <div key={row.label} className="round">
+                    <span className={row.winner === 'b' ? 'behind' : undefined}>{row.a}</span>
+                    <strong>{row.label}</strong>
+                    <span className={row.winner === 'a' ? 'behind' : undefined}>{row.b}</span>
+                    <div aria-hidden="true">
+                      <div><i style={{ width: `${row.sizeA}%`, opacity: row.winner === 'b' ? 0.45 : 1 }} /></div>
+                      <div><i style={{ width: `${row.sizeB}%`, opacity: row.winner === 'a' ? 0.45 : 1 }} /></div>
+                    </div>
+                  </div>
+                ))}
+              </Fragment>
             ))}
             <p className="note">
               {linesA.length} and {linesB.length} games, {range.name}. Averages per game, and the better value wins a point. LP is the total change.{' '}

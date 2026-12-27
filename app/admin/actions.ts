@@ -6,7 +6,7 @@ import { requireAdmin } from '../../lib/access.ts'
 import { addPlayer, addStat, pickChallenge, Problem, removeIdea, removePlayer, saveIdea, saveSeason, saveStat, saveTitle } from '../../lib/admin.ts'
 import { db } from '../../lib/db.ts'
 import { Riot } from '../../lib/riot.ts'
-import type { Stat } from '../../lib/stats.ts'
+import { SECTIONS, type Section, type Stat } from '../../lib/stats.ts'
 
 /** Runs an admin change, then shows the page again with what happened. */
 async function change(section: string, work: () => Promise<string | void>) {
@@ -54,9 +54,10 @@ export async function removeAction(form: FormData) {
 export async function saveStatAction(form: FormData) {
   await change('stats', () => {
     const style = text(form, 'style')
+    const section = text(form, 'section')
     return saveStat(db(), {
       field: text(form, 'field'), label: text(form, 'label'), what: text(form, 'what'),
-      low: form.has('low'), shown: form.has('shown'),
+      low: form.has('low'), shown: form.has('shown'), section: section in SECTIONS ? (section as Section) : 'main',
       style: (['count', 'minutes', 'rate', 'percent'].includes(style) ? style : 'count') as Stat['style'],
     })
   })

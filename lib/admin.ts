@@ -99,7 +99,7 @@ export async function saveStat(sql: Sql, stat: Omit<Stat, 'inChallenges'>) {
   const label = stat.label.trim()
   if (!label || label.length > 40) throw new Problem('A stat needs a name of up to 40 characters.')
   await sql`
-    update lol.stats set label = ${label}, what = ${stat.what.trim().slice(0, 200)}, low = ${stat.low}, shown = ${stat.shown},
+    update lol.stats set label = ${label}, what = ${stat.what.trim().slice(0, 200)}, low = ${stat.low}, shown = ${stat.shown}, section = ${stat.section},
       style = case when field in ('wins', 'kda') then style else ${stat.style} end
     where field = ${stat.field}`
 }

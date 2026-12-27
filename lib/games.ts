@@ -36,7 +36,7 @@ export async function readPlayers(sql: Sql): Promise<Player[]> {
 }
 
 export async function readStats(sql: Sql): Promise<Stat[]> {
-  return sql<Stat[]>`select field, label, what, in_challenges as "inChallenges", style, low, shown from lol.stats order by position`
+  return sql<Stat[]>`select field, label, what, in_challenges as "inChallenges", style, low, shown, section from lol.stats order by position`
 }
 
 /** Fields that the pages always need, whatever stats are shown. */

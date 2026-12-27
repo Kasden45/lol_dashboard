@@ -3,7 +3,7 @@ import { filterLink, readFilters, type Filters } from '../lib/filters.ts'
 import type { Range } from '../lib/games.ts'
 import { QUEUES } from '../lib/riot.ts'
 
-const PAGES = [['/', 'Leaderboard'], ['/together', 'Together'], ['/player', 'Players'], ['/duel', 'Head-to-head'], ['/challenge', 'Weekly challenge'], ['/admin', 'Admin']] as const
+const PAGES = [['/', 'Leaderboard'], ['/together', 'Together'], ['/player', 'Players'], ['/duel', 'Head-to-head'], ['/champions', 'Champions'], ['/challenge', 'Weekly challenge'], ['/admin', 'Admin']] as const
 
 export type Path = (typeof PAGES)[number][0]
 

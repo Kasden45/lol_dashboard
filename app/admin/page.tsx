@@ -3,7 +3,7 @@ import { readNewFields, readPlayerStatus, readSeasons, type PlayerStatus } from 
 import { hasBackupStore, readBackupState } from '../../lib/backup.ts'
 import { db } from '../../lib/db.ts'
 import { readStats, TIME_ZONE } from '../../lib/games.ts'
-import { canTotal, isWorkedOut } from '../../lib/stats.ts'
+import { canTotal, isWorkedOut, SECTIONS } from '../../lib/stats.ts'
 import { challengeRule, readChallenge, readIdeas, readTitles, votingIsOn, weekStart, type Idea, type Title } from '../../lib/weekly.ts'
 import { Header } from '../parts.tsx'
 import {
@@ -161,7 +161,7 @@ export default async function Admin({ searchParams }: { searchParams: Search }) 
 
         <section className="panel" id="stats">
           <h2>Stats on the leaderboard</h2>
-          <p>Every field Riot returns is already saved, so a stat you add also covers past games. LP is always shown.</p>
+          <p>Every field Riot returns is already saved, so a stat you add also covers past games. The leaderboard starts with LP and the main stats, and everyone can turn columns on and off for themselves.</p>
           {notice('stats')}
           <form action={addStatAction} className="fields">
             <label>Add a Riot field
@@ -182,6 +182,9 @@ export default async function Admin({ searchParams }: { searchParams: Search }) 
                     <select name="style" defaultValue={stat.style}>{STYLES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
                   </label>
                 )}
+                <label>Group
+                  <select name="section" defaultValue={stat.section}>{Object.entries(SECTIONS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+                </label>
                 <label className="tick"><input type="checkbox" name="shown" defaultChecked={stat.shown} />Show it</label>
                 <label className="tick"><input type="checkbox" name="low" defaultChecked={stat.low} />Lowest is best</label>
                 <button type="submit">Save</button>

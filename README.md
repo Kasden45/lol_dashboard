@@ -10,6 +10,7 @@ A League of Legends dashboard for a group of friends. It collects their Solo/Duo
 - All tables are in the `lol` schema, which Supabase's public web API does not expose. Only the server connects to the database.
 - The pages read the games of the chosen week, month or season and work out every stat from them. Weeks and months follow Warsaw time. Seasons follow the dates set in the admin panel, because Riot's match data doesn't name the season.
 - Weekly titles and the weekly challenge are worked out live. An hour after a week ends, the next update saves its winners in `lol.winners`. The most votes decide the next challenge, unless the admin picked one.
+- Everyone can show or hide leaderboard columns. The choice is kept in a cookie in their own browser. A stat's group in the admin panel decides whether it starts out shown.
 - `/admin` adds and removes players, chooses the stats and sets season dates. Every field Riot returns for a player is stored, so a stat added later also covers past games.
 
 ## Set up on Vercel
