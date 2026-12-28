@@ -60,7 +60,7 @@ export async function readPlayers(sql: Sql): Promise<Player[]> {
 }
 
 export async function readStats(sql: Sql): Promise<Stat[]> {
-  return sql<Stat[]>`select field, label, what, in_challenges as "inChallenges", style, low, shown, section from lol.stats order by position`
+  return sql<Stat[]>`select field, label, what, in_challenges as "inChallenges", style, low, shown, section, missing_zero as "missingZero" from lol.stats order by position`
 }
 
 /** Fields that the pages always need, whatever stats are shown. */
@@ -80,6 +80,7 @@ export async function readLines(sql: Sql, range: Range, filters: Pick<Filters, '
   const rows = await sql`
     select m.id, m.queue_id, m.ended_at, p.player_id, p.team_id, p.win, l.lp_change,
       d."championName" as champion, d."teamPosition" as position, to_jsonb(d) - 'challenges' || coalesce(to_jsonb(c), '{}') as values,
+      d.challenges is not null as "hasChallenges",
       count(*) over (partition by p.match_id, p.team_id)::int as "group"
     from lol.matches m
     join lol.player_matches p on p.match_id = m.id
@@ -90,6 +91,13 @@ export async function readLines(sql: Sql, range: Range, filters: Pick<Filters, '
       and ${filters.queue ? sql`m.queue_id = ${filters.queue}` : sql`true`}
     order by m.ended_at desc`
   const smallest = { all: 1, together: 2, five: 5 }[filters.games]
+  const zeros = stats.filter((stat) => stat.missingZero)
+  for (const row of rows) {
+    for (const { field, inChallenges } of zeros) {
+      // Without any challenges, Riot's data for the game is incomplete, which says nothing about this field.
+      if (!inChallenges || row.hasChallenges) row.values[field] ??= 0
+    }
+  }
   return rows.filter((row) => row.group >= smallest).map((row) => ({
     matchId: row.id, queueId: row.queue_id, endedAt: row.ended_at, playerId: row.player_id, teamId: row.team_id, win: row.win,
     lp: row.lp_change, champion: row.champion, position: row.position, values: row.values as Values, group: row.group,

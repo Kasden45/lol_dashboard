@@ -17,7 +17,7 @@ before(async () => {
 after(() => sql.end())
 
 const players: Player[] = [1, 2].map((id) => ({ id, name: `P${id}`, tag: 'EUNE', friend: false }))
-const stat = (field: string, style: Stat['style'] = 'count'): Stat => ({ field, label: field === 'solo' ? 'Solo kills' : field, what: '', inChallenges: true, style, low: false, shown: false, section: 'main' })
+const stat = (field: string, style: Stat['style'] = 'count'): Stat => ({ field, label: field === 'solo' ? 'Solo kills' : field, what: '', inChallenges: true, style, low: false, shown: false, section: 'main', missingZero: false })
 const line = (playerId: number, values: Line['values']): Line => ({
   matchId: String(Math.random()), queueId: 420, endedAt: new Date(), playerId, teamId: 100, win: true, lp: null, champion: '', position: '', values, group: 1,
 })

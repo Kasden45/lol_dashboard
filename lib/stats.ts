@@ -26,6 +26,8 @@ export type Stat = {
   /** Fewer is better. */
   low: boolean
   shown: boolean
+  /** Games where Riot leaves the field out count as 0 instead of being skipped. */
+  missingZero: boolean
   section: Section
 }
 
@@ -56,6 +58,8 @@ export const isWorkedOut = (field: string) => WORKED_OUT.includes(field)
 /** Saved with the games by the updates, from timelines or several fields. */
 const OWN_FIELDS = ['soloDeaths', 'longestWithoutDying', 'unspentGold', 'totalPings', 'levelDifferenceAt10', 'levelDifferenceAt15', 'xpDifferenceAt10', 'xpDifferenceAt15']
 export const isRiotField = (field: string) => !isWorkedOut(field) && !OWN_FIELDS.includes(field)
+/** Counts that Riot leaves out when they are 0. New stats from these fields start with missingZero on. */
+export const LEFT_OUT_WHEN_ZERO = ['teleportTakedowns', 'soloTurretsLategame']
 
 /** Can also be shown as a total, or as the best game for a record. */
 export const canTotal = (stat: Stat) => stat.style === 'count' || stat.style === 'minutes' || stat.style === 'best'
@@ -77,7 +81,7 @@ export function statValue(stat: Stat, lines: Line[], total: boolean): number | n
     const add = (fields: string[]) => fields.reduce((total, field) => total + sum(known, field), 0)
     return add(under) ? (add(over) / add(under)) * scale : null
   }
-  // Riot leaves some fields out of some games, and those games don't count towards the average.
+  // Riot leaves some fields out of some games. Those games don't count towards the average, unless readLines filled in a 0.
   const known = lines.filter((line) => line.values[stat.field] != null)
   if (!known.length) return null
   if (total && stat.style === 'best') return Math.max(...known.map((line) => line.values[stat.field]!))

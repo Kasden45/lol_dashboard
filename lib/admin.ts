@@ -1,6 +1,6 @@
 import type { Sql } from './db.ts'
 import { OutOfTime, RiotError, type Riot } from './riot.ts'
-import { canTotal, isWorkedOut, type Stat } from './stats.ts'
+import { canTotal, isRiotField, isWorkedOut, LEFT_OUT_WHEN_ZERO, type Stat } from './stats.ts'
 import { readStats } from './games.ts'
 import { saveRanks } from './update.ts'
 import { weekStart } from './weekly.ts'
@@ -92,7 +92,9 @@ export const labelFor = (field: string) => {
 export async function addStat(sql: Sql, field: string) {
   const found = (await readNewFields(sql)).find((one) => one.field === field)
   if (!found) throw new Problem('That field isn’t in the recent games.')
-  await sql`insert into lol.stats (field, label, in_challenges, style) values (${field}, ${labelFor(field)}, ${found.inChallenges}, 'count') on conflict do nothing`
+  await sql`
+    insert into lol.stats (field, label, in_challenges, style, missing_zero)
+    values (${field}, ${labelFor(field)}, ${found.inChallenges}, 'count', ${LEFT_OUT_WHEN_ZERO.includes(field)}) on conflict do nothing`
 }
 
 export async function saveStat(sql: Sql, stat: Omit<Stat, 'inChallenges'>) {
@@ -100,6 +102,7 @@ export async function saveStat(sql: Sql, stat: Omit<Stat, 'inChallenges'>) {
   if (!label || label.length > 40) throw new Problem('A stat needs a name of up to 40 characters.')
   await sql`
     update lol.stats set label = ${label}, what = ${stat.what.trim().slice(0, 200)}, low = ${stat.low}, shown = ${stat.shown}, section = ${stat.section},
+      missing_zero = ${stat.missingZero && isRiotField(stat.field)},
       style = ${isWorkedOut(stat.field) ? sql`style` : stat.style}
     where field = ${stat.field}`
 }

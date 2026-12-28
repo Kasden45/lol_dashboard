@@ -6,7 +6,7 @@ import { duelRow, formatStat, leaderboard, picks, positionShares, standings, sta
 import { timelineStats } from '../lib/timeline.ts'
 
 const player = (id: number): Player => ({ id, name: `P${id}`, tag: 'EUNE', friend: false })
-const stat = (field: string, extra: Partial<Stat> = {}): Stat => ({ field, label: field, what: '', inChallenges: true, style: 'count', low: false, shown: true, section: 'main', ...extra })
+const stat = (field: string, extra: Partial<Stat> = {}): Stat => ({ field, label: field, what: '', inChallenges: true, style: 'count', low: false, shown: true, section: 'main', missingZero: false, ...extra })
 const STATS = [stat('soloKills'), stat('dodges'), stat('deaths', { low: true })]
 const line = (playerId: number, match: number, win: boolean, values: Line['values'] = {}, group = 1, teamId = 100): Line => ({
   matchId: `EUN1_${match}`, queueId: 420, endedAt: new Date(match * 1000), playerId, teamId, win, lp: null, champion: 'Ahri', position: 'MIDDLE', values, group,

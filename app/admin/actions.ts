@@ -57,7 +57,7 @@ export async function saveStatAction(form: FormData) {
     const section = text(form, 'section')
     return saveStat(db(), {
       field: text(form, 'field'), label: text(form, 'label'), what: text(form, 'what'),
-      low: form.has('low'), shown: form.has('shown'), section: section in SECTIONS ? (section as Section) : 'main',
+      low: form.has('low'), shown: form.has('shown'), missingZero: form.has('missingZero'), section: section in SECTIONS ? (section as Section) : 'main',
       style: (['count', 'minutes', 'rate', 'percent', 'best', 'difference'].includes(style) ? style : 'count') as Stat['style'],
     })
   })
