@@ -1,7 +1,8 @@
+import Form from 'next/form'
 import Link from 'next/link'
 import { db } from '../lib/db.ts'
-import { filterLink, readFilters, type Filters } from '../lib/filters.ts'
-import { readLatest, TIME_ZONE, type Range } from '../lib/games.ts'
+import { filterLink, filterQuery, readFilters, type Filters } from '../lib/filters.ts'
+import { dayOf, readLatest, TIME_ZONE, type Range } from '../lib/games.ts'
 import { QUEUES } from '../lib/riot.ts'
 
 const PAGES = [['/', 'Leaderboard'], ['/together', 'Together'], ['/player', 'Players'], ['/duel', 'Head-to-head'], ['/champions', 'Champions'], ['/challenge', 'Weekly challenge'], ['/admin', 'Admin']] as const
@@ -25,25 +26,39 @@ export function Header({ path, filters = readFilters({}) }: { path: Path; filter
 
 export function FilterBar({ path, filters, range }: { path: Path; filters: Filters; range: Range }) {
   const choice = (label: string, change: Partial<Filters>) => {
-    const on = Object.entries(change).every(([name, value]) => name === 'back' || filters[name as keyof Filters] === value)
+    const on = Object.entries(change).every(([name, value]) => ['back', 'from', 'to'].includes(name) || filters[name as keyof Filters] === value)
     return <Link key={label} href={filterLink(path, filters, change)} prefetch={false} scroll={false} aria-current={on ? 'true' : undefined}>{label}</Link>
   }
   const step = (label: string, back: number, possible: boolean) =>
     possible
       ? <Link href={filterLink(path, filters, { back })} prefetch={false} scroll={false}>{label}</Link>
       : <span>{label}</span>
+  // Custom starts from the days shown now, without the ones still to come.
+  const today = dayOf(new Date())
+  const lastDay = dayOf(new Date(range.to.getTime() - 1))
+  const custom = { period: 'custom', back: 0, from: dayOf(range.from), to: lastDay < today ? lastDay : today } as const
   return (
     <div className="filters">
       <div className="choices" role="group" aria-label="Period">
         {choice('Week', { period: 'week', back: 0 })}
         {choice('Month', { period: 'month', back: 0 })}
         {choice('Season', { period: 'season', back: 0 })}
+        {filters.period === 'custom' ? choice('Custom', { period: 'custom' }) : choice('Custom', custom)}
       </div>
-      <div className="choices" role="group" aria-label="Move through time">
-        {step('Earlier', filters.back + 1, range.hasEarlier)}
-        <strong className="dates">{range.dates}</strong>
-        {step('Later', filters.back - 1, filters.back > 0)}
-      </div>
+      {filters.period === 'custom' ? (
+        <Form key={`${filters.from} ${filters.to}`} action={path} scroll={false} prefetch={false} className="choices days" role="group" aria-label="Custom dates">
+          {[...filterQuery({ ...filters, from: null, to: null })].map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
+          <label>From <input type="date" name="from" defaultValue={filters.from!} min="2020-01-01" max="2099-12-31" required /></label>
+          <label>to <input type="date" name="to" defaultValue={filters.to!} min="2020-01-01" max="2099-12-31" required /></label>
+          <button type="submit">Show</button>
+        </Form>
+      ) : (
+        <div className="choices" role="group" aria-label="Move through time">
+          {step('Earlier', filters.back + 1, range.hasEarlier)}
+          <strong className="dates">{range.dates}</strong>
+          {step('Later', filters.back - 1, filters.back > 0)}
+        </div>
+      )}
       <div className="choices" role="group" aria-label="Games">
         {path !== '/together' && choice('All games', { games: 'all' })}
         {path !== '/together' ? choice('Played together', { games: 'together' }) : choice('Everyone together', { games: 'all' })}

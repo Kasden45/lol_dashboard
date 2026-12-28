@@ -40,6 +40,13 @@ test('a range says which days it covers', async () => {
   assert.equal(await dates('season', 1, '2026-06-01T00:00Z'), 'Season 2025, 9 Jan 2025 – 8 Jan 2026')
 })
 
+test('a custom period covers both of its days in full, in Warsaw time', async () => {
+  const range = await readRange(sql, { period: 'custom', back: 0, from: '2026-10-24', to: '2026-10-25' })
+  assert.equal(range.from.toISOString(), '2026-10-23T22:00:00.000Z')
+  assert.equal(range.to.toISOString(), '2026-10-25T23:00:00.000Z')
+  assert.equal((await readRange(sql, { period: 'custom', back: 0, from: '2026-12-05', to: '2026-12-05' })).dates, '5 Dec 2026')
+})
+
 test('games come with their stats, group size and LP, and remakes are left out', async () => {
   const ended = new Date('2026-12-23T12:00Z')
   const match = (id: string, remake: boolean) => ({

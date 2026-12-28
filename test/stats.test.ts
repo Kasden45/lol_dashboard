@@ -134,3 +134,18 @@ test('a duel goes to the better value, and values that read the same are a tie',
   assert.equal(duelRow('x', 1.01, 1.02, false, show).winner, null)
   assert.deepEqual([duelRow('lp', -20, 10, false, show).sizeA, duelRow('lp', -20, 10, false, show).sizeB], [0, 50])
 })
+
+test('custom dates are read from the address, and left out for other periods', () => {
+  const read = (search: Record<string, string>) => {
+    const { period, back, from, to } = readFilters(search)
+    return [period, back, from, to]
+  }
+  assert.deepEqual(read({ period: 'custom', from: '2026-12-01', to: '2026-12-15', back: '3' }), ['custom', 0, '2026-12-01', '2026-12-15'])
+  assert.deepEqual(read({ period: 'custom', from: '2026-12-15', to: '2026-12-01' }), ['custom', 0, '2026-12-01', '2026-12-15'])
+  for (const from of ['', '2026-02-30', '2026-13-01', 'x']) assert.deepEqual(read({ period: 'custom', from, to: '2026-12-15' }), ['week', 0, null, null])
+  assert.deepEqual(read({ period: 'month', from: '2026-12-01', to: '2026-12-15' }), ['month', 0, null, null])
+
+  const custom = readFilters({ period: 'custom', from: '2026-12-01', to: '2026-12-15', queue: '420' })
+  assert.equal(filterLink('/', custom, {}), '/?period=custom&from=2026-12-01&to=2026-12-15&queue=420')
+  assert.equal(filterLink('/', custom, { period: 'month' }), '/?period=month&queue=420')
+})

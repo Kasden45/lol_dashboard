@@ -21,8 +21,11 @@ const shortDay = new Intl.DateTimeFormat('en-GB', { timeZone: TIME_ZONE, day: 'n
 /** The days from one moment until just before another, such as "28 Dec 2026 – 3 Jan 2027". */
 export const formatDates = (from: Date, to: Date) => shortDay.formatRange(from, new Date(to.getTime() - 1))
 
-/** The dates of a week (Monday to Sunday), month or season on the EUNE server's clock. */
-export async function readRange(sql: Sql, { period, back }: Pick<Filters, 'period' | 'back'>, now = new Date()): Promise<Range> {
+/** The day of a moment on the EUNE server's clock, as YYYY-MM-DD. */
+export const dayOf = (date: Date) => date.toLocaleDateString('sv-SE', { timeZone: TIME_ZONE })
+
+/** The dates of a week (Monday to Sunday), month, season or custom period on the EUNE server's clock. */
+export async function readRange(sql: Sql, { period, back, from: first, to: last }: Pick<Filters, 'period' | 'back'> & Partial<Filters>, now = new Date()): Promise<Range> {
   const [{ oldest }] = await sql`select min(ended_at) as oldest from lol.matches`
   let range: Omit<Range, 'hasEarlier'>
   if (period === 'season') {
@@ -31,6 +34,11 @@ export async function readRange(sql: Sql, { period, back }: Pick<Filters, 'perio
     const { name, starts_at: from } = seasons[index]
     const next = seasons[index - 1]?.starts_at
     range = { from, to: next ?? now, name: `season ${name}`, dates: `Season ${name}, ${next ? formatDates(from, next) : `since ${shortDay.format(from)}`}` }
+  } else if (period === 'custom') {
+    const [row] = await sql<{ from: Date; to: Date }[]>`
+      select ${first!}::text::timestamp at time zone ${TIME_ZONE} as "from", (${last!}::text::timestamp + interval '1 day') at time zone ${TIME_ZONE} as "to"`
+    const dates = formatDates(row.from, row.to)
+    range = { ...row, name: dates, dates }
   } else {
     const [row] = await sql<{ from: Date; to: Date }[]>`
       select start at time zone ${TIME_ZONE} as "from", (start + ${`1 ${period}`}::text::interval) at time zone ${TIME_ZONE} as "to"
