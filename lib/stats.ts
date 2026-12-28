@@ -16,13 +16,13 @@ export type Line = {
 }
 export type Values = Record<string, number | null>
 
-/** A stat as the admin panel saves it. "wins" and "kda" are worked out, the others are Riot fields. */
+/** A stat as the admin panel saves it. Those in WORKED_OUT are worked out, the others are Riot fields. */
 export type Stat = {
   field: string
   label: string
   what: string
   inChallenges: boolean
-  style: 'count' | 'minutes' | 'rate' | 'percent'
+  style: 'count' | 'minutes' | 'rate' | 'percent' | 'best'
   /** Fewer is better. */
   low: boolean
   shown: boolean
@@ -30,16 +30,35 @@ export type Stat = {
 }
 
 /** The groups that stats are sorted into. The leaderboard starts with the main ones. */
-export const SECTIONS = { main: 'Main', fighting: 'Fighting', lane: 'Lane and gold' } as const
+export const SECTIONS = { main: 'Main', fighting: 'Fighting', lane: 'Lane and gold', other: 'Other' } as const
 export type Section = keyof typeof SECTIONS
 
 /** Riot's names for the positions, in the usual order. */
 export const POSITIONS: Record<string, string> = { TOP: 'Top', JUNGLE: 'Jungle', MIDDLE: 'Mid', BOTTOM: 'Bot', UTILITY: 'Support' }
 
-export const isWorkedOut = (field: string) => field === 'wins' || field === 'kda'
+/** A rank as people write it. Master and above have no divisions. */
+export const rankName = (tier: string, division: string) =>
+  `${tier[0]}${tier.slice(1).toLowerCase()}${['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(tier) ? '' : ` ${division}`}`
 
-/** Can also be shown as a total. */
-export const canTotal = (stat: Stat) => stat.style === 'count' || stat.style === 'minutes'
+type Ratio = { over: string[]; under: string[]; scale: number; decimals: number }
+
+/** Stats that divide one total by another, over all of a player's games, so that a long game counts for more. */
+const RATIOS: Record<string, Ratio> = {
+  minionsPerMinute: { over: ['totalMinionsKilled', 'neutralMinionsKilled'], under: ['timePlayed'], scale: 60, decimals: 1 },
+  damagePerGold: { over: ['totalDamageDealtToChampions'], under: ['goldEarned'], scale: 1, decimals: 2 },
+}
+/** The Riot fields that the ratios need. */
+export const RATIO_FIELDS = Object.values(RATIOS).flatMap(({ over, under }) => [...over, ...under])
+
+const WORKED_OUT = ['wins', 'kda', ...Object.keys(RATIOS)]
+export const isWorkedOut = (field: string) => WORKED_OUT.includes(field)
+
+/** Saved with the games by the updates, from timelines or several fields. */
+const OWN_FIELDS = ['soloDeaths', 'longestWithoutDying', 'unspentGold', 'totalPings']
+export const isRiotField = (field: string) => !isWorkedOut(field) && !OWN_FIELDS.includes(field)
+
+/** Can also be shown as a total, or as the best game for a record. */
+export const canTotal = (stat: Stat) => stat.style === 'count' || stat.style === 'minutes' || stat.style === 'best'
 
 export function sum(lines: Line[], field: string): number {
   return lines.reduce((total, line) => total + (line.values[field] ?? 0), 0)
@@ -52,15 +71,23 @@ export const kda = (lines: Line[]) =>
 export function statValue(stat: Stat, lines: Line[], total: boolean): number | null {
   if (stat.field === 'wins') return winRate(lines)
   if (stat.field === 'kda') return kda(lines)
+  if (Object.hasOwn(RATIOS, stat.field)) {
+    const { over, under, scale } = RATIOS[stat.field]
+    const known = lines.filter((line) => [...over, ...under].every((field) => line.values[field] != null))
+    const add = (fields: string[]) => fields.reduce((total, field) => total + sum(known, field), 0)
+    return add(under) ? (add(over) / add(under)) * scale : null
+  }
   // Riot leaves some fields out of some games, and those games don't count towards the average.
   const known = lines.filter((line) => line.values[stat.field] != null)
   if (!known.length) return null
+  if (total && stat.style === 'best') return Math.max(...known.map((line) => line.values[stat.field]!))
   const scale = stat.style === 'percent' ? 100 : stat.style === 'minutes' ? 1 / 60 : 1
   return (sum(known, stat.field) / (total && canTotal(stat) ? 1 : known.length)) * scale
 }
 
 export function formatStat(stat: Stat, value: number, total: boolean): string {
   if (stat.style === 'percent') return `${Math.round(value)}%`
+  if (Object.hasOwn(RATIOS, stat.field)) return value.toFixed(RATIOS[stat.field].decimals)
   if (value === 0 || (total && canTotal(stat)) || Math.abs(value) >= 100) return String(Math.round(value))
   // Rare things, such as stolen buffs, need more decimals to tell players apart. A pentakill needs the third.
   if (stat.style === 'count' && Math.abs(value) < 0.095) return value.toFixed(3).replace(/0$/, '')

@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { filterLink, readFilters } from '../lib/filters.ts'
 import { isOn, toggle } from '../lib/columns.ts'
 import { duelRow, formatStat, leaderboard, picks, positionShares, standings, statValue, tally, teamGames, type Line, type Player, type Stat } from '../lib/stats.ts'
+import { timelineStats } from '../lib/timeline.ts'
 
 const player = (id: number): Player => ({ id, name: `P${id}`, tag: 'EUNE', friend: false })
 const stat = (field: string, extra: Partial<Stat> = {}): Stat => ({ field, label: field, what: '', inChallenges: true, style: 'count', low: false, shown: true, section: 'main', ...extra })
@@ -25,6 +26,34 @@ test('fewest deaths come first, ties share a place, and reversing keeps the plac
   const lines = [...five(1, { deaths: 4 }), ...five(2, { deaths: 2 }), ...five(3, { deaths: 2 })]
   assert.deepEqual(order(board(lines, 'deaths')), [[2, 1], [3, 1], [1, 3]])
   assert.deepEqual(order(board(lines, 'deaths', { reverse: true })), [[1, 3], [3, 1], [2, 1]])
+})
+
+test('minions per minute and damage per gold divide totals, and skip games where Riot left a field out', () => {
+  const lines = [
+    line(1, 1, true, { totalMinionsKilled: 100, neutralMinionsKilled: 20, timePlayed: 1200, totalDamageDealtToChampions: 10_000, goldEarned: 10_000 }),
+    line(1, 2, true, { totalMinionsKilled: 270, neutralMinionsKilled: 30, timePlayed: 2400, totalDamageDealtToChampions: 35_000, goldEarned: 20_000 }),
+    line(1, 3, true, { totalMinionsKilled: 50 }),
+  ]
+  const [minions, damage] = ['minionsPerMinute', 'damagePerGold'].map((field) => stat(field, { style: 'rate' }))
+  assert.equal(formatStat(minions, statValue(minions, lines, false)!, false), '7.0')
+  assert.equal(formatStat(damage, statValue(damage, lines, true)!, true), '1.50')
+  assert.equal(statValue(damage, lines.slice(2), false), null)
+})
+
+test('a record is averaged per game, and totals show the best game instead of a sum', () => {
+  const lines = [4, 15, 5].map((spree, match) => line(1, match, true, { spree }))
+  const spree = stat('spree', { style: 'best' })
+  assert.deepEqual([statValue(spree, lines, false), statValue(spree, lines, true)], [8, 15])
+})
+
+test('a timeline gives solo deaths, the longest time without dying and the gold left', () => {
+  const death = (minute: number, killerId: number, assistingParticipantIds?: number[]) => ({ type: 'CHAMPION_KILL', timestamp: minute * 60_000, victimId: 3, killerId, assistingParticipantIds })
+  const frames = [
+    { timestamp: 600_000, events: [death(5, 7), death(8, 7, [8]), { ...death(9, 7), victimId: 4 }] },
+    { timestamp: 1_800_000, events: [death(12, 0)], participantFrames: { 3: { currentGold: 900 } } },
+  ]
+  assert.deepEqual(timelineStats({ info: { frames } }, 3), { soloDeaths: 1, longestWithoutDying: 18, unspentGold: 900 })
+  assert.deepEqual(timelineStats({ info: { frames } }, 5), { soloDeaths: 0, longestWithoutDying: 30, unspentGold: null })
 })
 
 test('LP ranks everyone with a change, whatever their games', () => {
@@ -104,4 +133,19 @@ test('a duel goes to the better value, and values that read the same are a tie',
   assert.equal(duelRow('deaths', 2, 1, true, show).winner, 'b')
   assert.equal(duelRow('x', 1.01, 1.02, false, show).winner, null)
   assert.deepEqual([duelRow('lp', -20, 10, false, show).sizeA, duelRow('lp', -20, 10, false, show).sizeB], [0, 50])
+})
+
+test('custom dates are read from the address, and left out for other periods', () => {
+  const read = (search: Record<string, string>) => {
+    const { period, back, from, to } = readFilters(search)
+    return [period, back, from, to]
+  }
+  assert.deepEqual(read({ period: 'custom', from: '2026-12-01', to: '2026-12-15', back: '3' }), ['custom', 0, '2026-12-01', '2026-12-15'])
+  assert.deepEqual(read({ period: 'custom', from: '2026-12-15', to: '2026-12-01' }), ['custom', 0, '2026-12-01', '2026-12-15'])
+  for (const from of ['', '2026-02-30', '2026-13-01', 'x']) assert.deepEqual(read({ period: 'custom', from, to: '2026-12-15' }), ['week', 0, null, null])
+  assert.deepEqual(read({ period: 'month', from: '2026-12-01', to: '2026-12-15' }), ['month', 0, null, null])
+
+  const custom = readFilters({ period: 'custom', from: '2026-12-01', to: '2026-12-15', queue: '420' })
+  assert.equal(filterLink('/', custom, {}), '/?period=custom&from=2026-12-01&to=2026-12-15&queue=420')
+  assert.equal(filterLink('/', custom, { period: 'month' }), '/?period=month&queue=420')
 })

@@ -1,11 +1,13 @@
 import Link from 'next/link'
 import { Fragment } from 'react'
 import { requireAccess } from '../../lib/access.ts'
+import { readIcons } from '../../lib/champions.ts'
 import { db } from '../../lib/db.ts'
 import { filterLink, readFilters, type Search } from '../../lib/filters.ts'
 import { readLines, readLpChanges, readPlayers, readRange, readRanks, readStats, TIME_ZONE, type LpChange } from '../../lib/games.ts'
 import { QUEUES } from '../../lib/riot.ts'
-import { formatStat, MIN_GAMES, SECTIONS, standings, teamGames, type Player, type Standing } from '../../lib/stats.ts'
+import { formatStat, MIN_GAMES, rankName, SECTIONS, standings, teamGames, type Player, type Standing } from '../../lib/stats.ts'
+import { ChampionIcon } from '../champion-icon.tsx'
 import { championName, FilterBar, Header, NoGames, queueName, Result, signed } from '../parts.tsx'
 
 const RECENT = 20
@@ -13,8 +15,6 @@ const BARS = 40
 
 const day = (date: Date) => date.toLocaleDateString('en-GB', { timeZone: TIME_ZONE, day: 'numeric', month: 'short' })
 const ordinal = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`
-const rankName = (tier: string, division: string) =>
-  `${tier[0]}${tier.slice(1).toLowerCase()}${['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(tier) ? '' : ` ${division}`}`
 
 /** The running LP total as bars from zero, at most BARS of them. */
 function LpHistory({ changes, queue }: { changes: LpChange[]; queue: string }) {
@@ -77,7 +77,7 @@ export default async function PlayerPage({ searchParams }: { searchParams: Promi
   await requireAccess()
   const filters = readFilters(await searchParams)
   const sql = db()
-  const [players, saved, range] = await Promise.all([readPlayers(sql), readStats(sql), readRange(sql, filters)])
+  const [players, saved, range, icon] = await Promise.all([readPlayers(sql), readStats(sql), readRange(sql, filters), readIcons()])
   const player = players.find((player) => player.id === filters.player) ?? players[0]
   if (!player) {
     return <><Header path="/player" filters={filters} /><main><h1>No players yet</h1><p>Add the first one in the admin panel.</p></main></>
@@ -155,7 +155,7 @@ export default async function PlayerPage({ searchParams }: { searchParams: Promi
                       const company = others.length === 1 ? ` with ${names.get(others[0].playerId)}` : others.length ? ` with ${others.length} others` : ''
                       return (
                         <tr key={line.matchId}>
-                          <th scope="row" className="left pin"><span className="who"><span>{championName(line.champion)}<small>{day(line.endedAt)}, {queueName(line.queueId)}{company}</small></span></span></th>
+                          <th scope="row" className="left pin"><span className="who"><ChampionIcon src={icon(line.champion)} /><span>{championName(line.champion)}<small>{day(line.endedAt)}, {queueName(line.queueId)}{company}</small></span></span></th>
                           <td className="left"><Result win={line.win} /></td>
                           <td>{line.lp === null ? '–' : signed(line.lp)}</td>
                           <td>{line.values.kills} / {line.values.deaths} / {line.values.assists}</td>

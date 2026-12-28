@@ -4,11 +4,13 @@ import { requireAccess } from '../lib/access.ts'
 import { COLUMNS_COOKIE, isOn } from '../lib/columns.ts'
 import { db } from '../lib/db.ts'
 import { filterLink, readFilters, type Search } from '../lib/filters.ts'
+import { readLive } from '../lib/live.ts'
 import { readLines, readLp, readPlayers, readRange, readStats, TIME_ZONE } from '../lib/games.ts'
 import { QUEUES } from '../lib/riot.ts'
-import { formatStat, isWorkedOut, leaderboard, MIN_GAMES, POSITIONS, SECTIONS, type Row, type Section } from '../lib/stats.ts'
+import { formatStat, isRiotField, leaderboard, MIN_GAMES, POSITIONS, SECTIONS, type Row, type Section } from '../lib/stats.ts'
 import { challengeRule, readWeek } from '../lib/weekly.ts'
 import { ColumnPicker } from './columns.tsx'
+import { LiveGames } from './live.tsx'
 import { FilterBar, Header, NoGames, Result, signed } from './parts.tsx'
 
 function mainRole(row: Row): string | undefined {
@@ -27,11 +29,12 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
   const showLp = lpQueue.ladder !== null && filters.games === 'all'
   const [range, saved] = await Promise.all([readRange(sql, filters), readStats(sql)])
   const stats = saved.filter((stat) => stat.shown)
-  const [players, lines, lp, week] = await Promise.all([
+  const [players, lines, lp, week, live] = await Promise.all([
     readPlayers(sql),
     readLines(sql, range, filters, stats),
     showLp ? readLp(sql, range, lpQueue.ladder!) : null,
     readWeek(sql, 0),
+    readLive(sql),
   ])
   const toggled = (await cookies()).get(COLUMNS_COOKIE)?.value ?? ''
   const columns = stats.filter((stat) => isOn(toggled, stat.field, stat.section === 'main'))
@@ -60,6 +63,7 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
     <>
       <Header path="/" filters={filters} />
       <main>
+        <LiveGames initial={live} />
         <h1>{headline}</h1>
         <FilterBar path="/" filters={filters} range={range} />
         {!lines.length && <NoGames path="/" filters={filters} />}
@@ -128,6 +132,7 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
           </div>
           <p className="note">
             Select a column to rank by it, and again to turn the order around. Select a name to open that player. Averages rank players with at least {MIN_GAMES} games.{' '}
+            {filters.total && 'Records, such as the largest killing spree, show the highest game instead of a total. '}
             {lpColumn && !hasLp && `Nobody has LP changes for ${range.name}, so the win rate decides the order. `}
             {showLp
               ? `LP here is ${lpQueue.name} only, since each queue has its own ladder. ${lp?.since
@@ -140,7 +145,7 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
           {week.challenge && (
             <section className="panel challenge">
               <h2>{week.challenge.name}</h2>
-              <p>{challengeRule(week.challenge, week.stats)} this week.</p>
+              <p>{challengeRule(week.challenge, week.stats)} this week, <span className="nowrap">{week.range.dates}</span>.</p>
               {week.racers.slice(0, 3).map((racer) => (
                 <div key={racer.player.id}><span>{racer.place}. {racer.player.name}</span><span>{Math.round(racer.score)}</span></div>
               ))}
@@ -150,6 +155,7 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
           )}
           <section className="panel titles">
             <h2>This week’s titles</h2>
+            <p>{week.range.dates}</p>
             {week.winners.map((winner) => (
               <div key={winner.title}>
                 <div><span>{winner.title}</span><span>{winner.player.name}</span></div>
@@ -167,7 +173,7 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
               <div key={stat.field}>
                 <strong>{stat.label}</strong>
                 <p>{stat.what}</p>
-                {!isWorkedOut(stat.field) && <small>Riot field: {stat.field}</small>}
+                {isRiotField(stat.field) && <small>Riot field: {stat.field}</small>}
               </div>
             ))}
           </div>

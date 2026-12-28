@@ -21,9 +21,12 @@ async function hasRole(role: Role): Promise<boolean> {
   return passwordIsSet(role) && cookie !== undefined && same(cookie, token(role))
 }
 
-/** Every page that shows data calls this first. Without a password set, nobody gets in. */
+/** Without a password set, nobody gets in. */
+export const hasAccess = async () => (await hasRole('group')) || (await hasRole('admin'))
+
+/** Every page that shows data calls this first. */
 export async function requireAccess() {
-  if (!(await hasRole('group')) && !(await hasRole('admin'))) redirect('/login')
+  if (!(await hasAccess())) redirect('/login')
 }
 
 /** The admin page and every admin action call this first, since actions can be called without opening the page. */

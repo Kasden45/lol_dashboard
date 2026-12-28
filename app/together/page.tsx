@@ -1,8 +1,10 @@
 import { requireAccess } from '../../lib/access.ts'
+import { readIcons } from '../../lib/champions.ts'
 import { db } from '../../lib/db.ts'
 import { readFilters, type Search } from '../../lib/filters.ts'
 import { readLines, readPlayers, readRange, TIME_ZONE } from '../../lib/games.ts'
 import { kda, sum, tally, teamGames, winRate, type Player, type TeamGame } from '../../lib/stats.ts'
+import { ChampionIcon } from '../champion-icon.tsx'
 import { championName, FilterBar, Header, NoGames, queueName, Result, signed } from '../parts.tsx'
 
 const SHOWN = 30
@@ -18,7 +20,7 @@ function shade(rate: number, games: number): string {
   return `rgba(${rate >= 50 ? '143, 212, 255' : '255, 138, 107'}, ${strength.toFixed(2)})`
 }
 
-function Game({ game, players, open }: { game: TeamGame; players: Map<number, Player>; open: boolean }) {
+function Game({ game, players, icon, open }: { game: TeamGame; players: Map<number, Player>; icon: (champion: string) => string | null; open: boolean }) {
   const lines = game.lines.toSorted((a, b) => kda([b])! - kda([a])!)
   const friends = lines.filter((line) => players.get(line.playerId)!.friend).map((line) => players.get(line.playerId)!.name)
   const who = lines.length < 5 ? lines.map((line) => players.get(line.playerId)!.name).join(', ')
@@ -41,7 +43,7 @@ function Game({ game, players, open }: { game: TeamGame; players: Map<number, Pl
           <tbody>
             {lines.map((line) => (
               <tr key={line.playerId}>
-                <th scope="row" className="left"><span className="who"><span>{players.get(line.playerId)!.name}<small>{championName(line.champion)}</small></span></span></th>
+                <th scope="row" className="left"><span className="who"><ChampionIcon src={icon(line.champion)} /><span>{players.get(line.playerId)!.name}<small>{championName(line.champion)}</small></span></span></th>
                 <td>{line.values.kills} / {line.values.deaths} / {line.values.assists}</td>
                 <td>{line.lp === null ? '–' : signed(line.lp)}</td>
                 {['soloKills', 'dodgeSkillShotsSmallWindow', 'buffsStolen', 'survivedSingleDigitHpCount'].map((field) => <td key={field}>{line.values[field] ?? '–'}</td>)}
@@ -59,7 +61,7 @@ export default async function Together({ searchParams }: { searchParams: Promise
   const filters = readFilters(await searchParams)
   const sql = db()
   const range = await readRange(sql, filters)
-  const [players, all] = await Promise.all([readPlayers(sql), readLines(sql, range, { queue: filters.queue, games: 'all' })])
+  const [players, all, icon] = await Promise.all([readPlayers(sql), readLines(sql, range, { queue: filters.queue, games: 'all' }), readIcons()])
   const byId = new Map(players.map((player) => [player.id, player]))
   const isTogether = (group: number) => group >= (filters.games === 'five' ? 5 : 2)
   const games = teamGames(all).filter((game) => isTogether(game.lines.length))
@@ -98,7 +100,7 @@ export default async function Together({ searchParams }: { searchParams: Promise
               <div style={{ flex: '1 1 520px' }}>
                 <section className="panel table">
                   <h2 style={{ padding: '12px 8px 8px' }}>Games you played together</h2>
-                  {games.slice(0, SHOWN).map((game, index) => <Game key={game.key} game={game} players={byId} open={index === 0} />)}
+                  {games.slice(0, SHOWN).map((game, index) => <Game key={game.key} game={game} players={byId} icon={icon} open={index === 0} />)}
                   {games.length > SHOWN && <p className="note">The latest {SHOWN} of {games.length} games.</p>}
                 </section>
               </div>

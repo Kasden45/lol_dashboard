@@ -83,14 +83,6 @@ test('without votes, the idea that was never used comes next', async () => {
   assert.equal((await readChallenge(sql, '2027-01-04'))!.name, 'Heist week')
 })
 
-test('the admin’s pick wins, and can be given back to the vote', async () => {
-  const next = await weekStart(sql, 1)
-  await pickChallenge(sql, 1, 4)
-  assert.equal((await readChallenge(sql, next))!.name, 'Living dangerously')
-  await pickChallenge(sql, 1, null)
-  assert.equal(await readChallenge(sql, next), null)
-})
-
 test('titles and ideas only take stats that work for them', async () => {
   await saveTitle(sql, null, { name: 'LP king', field: 'lp', highest: true, tease: '' })
   await assert.rejects(saveTitle(sql, null, { name: 'X', field: 'nope', highest: true, tease: '' }), Problem)
@@ -100,4 +92,13 @@ test('titles and ideas only take stats that work for them', async () => {
   for (const id of [1, 2, 3]) await removeIdea(sql, id)
   await assert.rejects(removeIdea(sql, 4), /at least one/)
   assert.equal((await readWeek(sql, 0, new Date('2027-01-05T12:00Z'))).challenge!.name, 'Heist week')
+})
+
+// Last, because it clears the week after the real date, which can be one of the weeks above.
+test('the admin’s pick wins, and can be given back to the vote', async () => {
+  const next = await weekStart(sql, 1)
+  await pickChallenge(sql, 1, 4)
+  assert.equal((await readChallenge(sql, next))!.name, 'Living dangerously')
+  await pickChallenge(sql, 1, null)
+  assert.equal(await readChallenge(sql, next), null)
 })
