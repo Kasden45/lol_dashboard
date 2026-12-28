@@ -32,6 +32,10 @@ footer { max-width: 1320px; margin: 0 auto; padding: 0 20px 32px; font-size: 14p
 .choices > a:hover { background: #1f5058; }
 .choices > a[aria-current] { background: var(--text); color: var(--ground); }
 .choices > span { opacity: .4; }
+.choices > .dates { flex: 1 1 auto; justify-content: center; min-width: 206px; color: var(--text); font-variant-numeric: tabular-nums; }
+.days label { gap: 8px; padding: 0 0 0 14px; }
+.days input { min-height: 36px; padding: 0 8px; border: 1px solid #4d8088; border-radius: 6px; background: var(--ground); color: var(--text); color-scheme: dark; }
+.days button { margin-left: 10px; border: 0; background: var(--win); color: var(--bar); cursor: pointer; }
 
 .panel { background: var(--panel); border-radius: 14px; padding: 20px; min-width: 0; }
 .panel.table { padding: 8px 12px 14px; }
@@ -98,6 +102,10 @@ details.panel > summary { min-height: 44px; line-height: 44px; }
 @media (max-width: 600px) {
   h1 { font-size: 34px; }
   .choices > * { padding: 0 12px; }
+  .days label { flex: 1 1 100%; justify-content: space-between; padding: 0 12px; }
+  .days button { flex: 1; justify-content: center; margin: 4px 9px 6px; }
+  .choices:has(> .dates) { flex-wrap: nowrap; }
+  .choices > .dates { min-width: 0; padding: 0 4px; line-height: 1.2; text-align: center; text-wrap: balance; white-space: normal; }
   .pin { position: sticky; left: 0; background: var(--panel); z-index: 1; }
 }
 
@@ -251,6 +259,7 @@ h3 { margin: 0; font: 700 20px/1.1 'Barlow Condensed', 'Arial Narrow', sans-seri
 .round > div > :first-child i { margin-left: auto; border-radius: 4px 0 0 4px; background: var(--win); }
 .round > div > :last-child i { border-radius: 0 4px 4px 0; background: var(--loss); }
 
+.nowrap { white-space: nowrap; }
 .inline { text-decoration: underline; font-weight: 600; }
 
 .live { display: flex; flex-direction: column; gap: 10px; }

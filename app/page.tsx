@@ -145,7 +145,7 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
           {week.challenge && (
             <section className="panel challenge">
               <h2>{week.challenge.name}</h2>
-              <p>{challengeRule(week.challenge, week.stats)} this week.</p>
+              <p>{challengeRule(week.challenge, week.stats)} this week, <span className="nowrap">{week.range.dates}</span>.</p>
               {week.racers.slice(0, 3).map((racer) => (
                 <div key={racer.player.id}><span>{racer.place}. {racer.player.name}</span><span>{Math.round(racer.score)}</span></div>
               ))}
@@ -155,6 +155,7 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
           )}
           <section className="panel titles">
             <h2>This week’s titles</h2>
+            <p>{week.range.dates}</p>
             {week.winners.map((winner) => (
               <div key={winner.title}>
                 <div><span>{winner.title}</span><span>{winner.player.name}</span></div>

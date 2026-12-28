@@ -2,6 +2,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { requireAccess } from '../../lib/access.ts'
 import { db } from '../../lib/db.ts'
+import { formatDates } from '../../lib/games.ts'
 import { challengeRule, readChallenge, readIdeas, readPastWinners, readVotes, readWeek, votingIsOn, weekStart } from '../../lib/weekly.ts'
 import { Header } from '../parts.tsx'
 
@@ -20,7 +21,11 @@ async function vote(form: FormData) {
   redirect('/challenge?voted=1#next')
 }
 
-const weekName = (week: string) => `Week of ${new Date(week).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long' })}`
+/** The days of the week that starts on this Monday. Noon to noon, so the clocks changing can't move it to another day. */
+const weekDates = (monday: string) => {
+  const from = new Date(`${monday}T12:00Z`)
+  return formatDates(from, new Date(from.getTime() + 6 * 24 * 60 * 60_000))
+}
 
 export default async function ChallengePage({ searchParams }: { searchParams: Promise<{ voted?: string }> }) {
   await requireAccess()
@@ -39,7 +44,7 @@ export default async function ChallengePage({ searchParams }: { searchParams: Pr
       <main>
         <div>
           <h1>{week.challenge?.name ?? 'No challenge this week yet'}</h1>
-          {week.challenge && <p>{challengeRule(week.challenge, week.stats)}. The week ends on Sunday at midnight.</p>}
+          {week.challenge && <p>{challengeRule(week.challenge, week.stats)}. This week is {week.range.dates}, and ends on Sunday at midnight.</p>}
         </div>
         <div className="columns">
           <section className="panel race" style={{ flex: '1.6 1 520px' }}>
@@ -58,6 +63,7 @@ export default async function ChallengePage({ searchParams }: { searchParams: Pr
           <div style={{ flex: '1 1 320px' }}>
             <section className="panel vote" id="next">
               <h2>Next week</h2>
+              <p>{weekDates(nextWeek)}</p>
               {next ? (
                 <p><strong>{next.name}</strong><small>{challengeRule(next, week.stats)}. Picked by the admin.</small></p>
               ) : !voting ? (
@@ -89,7 +95,7 @@ export default async function ChallengePage({ searchParams }: { searchParams: Pr
               <h2>Past winners</h2>
               {pastWeeks.map((week, index) => (
                 <details key={week} open={index === 0}>
-                  <summary>{weekName(week)}</summary>
+                  <summary>{weekDates(week)}</summary>
                   <div className="titles">
                     {past.filter((winner) => winner.week === week).map((winner, index) => (
                       <div key={index}>

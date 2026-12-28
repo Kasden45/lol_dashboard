@@ -1,11 +1,14 @@
 import { QUEUES } from './riot.ts'
 import { POSITIONS } from './stats.ts'
 
-export type Period = 'week' | 'month' | 'season'
+export type Period = 'week' | 'month' | 'season' | 'custom'
 export type Filters = {
   period: Period
   /** How many weeks, months or seasons back. */
   back: number
+  /** The first and last day of a custom period, as YYYY-MM-DD. Null for the other periods. */
+  from: string | null
+  to: string | null
   games: 'all' | 'together' | 'five'
   /** A queue ID, or null for all of them. */
   queue: number | null
@@ -24,19 +27,27 @@ export type Filters = {
 }
 export type Search = Record<string, string | string[] | undefined>
 
-const DEFAULTS: Filters = { period: 'week', back: 0, games: 'all', queue: null, who: 'everyone', total: false, sort: 'lp', reverse: false, player: null, rival: null, position: null, order: 'games' }
+const DEFAULTS: Filters = { period: 'week', back: 0, from: null, to: null, games: 'all', queue: null, who: 'everyone', total: false, sort: 'lp', reverse: false, player: null, rival: null, position: null, order: 'games' }
 
 const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
   allowed.includes(value as T) ? (value as T) : fallback
 
 const readId = (value: unknown) => (typeof value === 'string' && /^[1-9]\d{0,8}$/.test(value) ? Number(value) : null)
 
+const readDay = (value: unknown) =>
+  typeof value === 'string' && /^20\d\d-\d\d-\d\d$/.test(value) && new Date(`${value}T00:00Z`).toJSON()?.startsWith(value) ? value : null
+
 /** Reads the filters from a page address. Anything unknown falls back to the default. */
 export function readFilters(search: Search): Filters {
   const back = Number(search.back)
+  // Two days in the wrong order are swapped. A custom period needs both, or the default period is shown.
+  const [from = null, to = null] = [readDay(search.from), readDay(search.to)].filter((day) => day !== null).sort()
+  const custom = search.period === 'custom' && to !== null
   return {
-    period: pick(search.period, ['week', 'month', 'season'], DEFAULTS.period),
-    back: Number.isInteger(back) && back > 0 && back <= 200 ? back : 0,
+    period: custom ? 'custom' : pick(search.period, ['week', 'month', 'season'], DEFAULTS.period),
+    from: custom ? from : null,
+    to: custom ? to : null,
+    back: !custom && Number.isInteger(back) && back > 0 && back <= 200 ? back : 0,
     games: pick(search.games, ['all', 'together', 'five'], DEFAULTS.games),
     queue: QUEUES.find((queue) => String(queue.id) === search.queue)?.id ?? null,
     who: pick(search.who, ['everyone', 'roster'], DEFAULTS.who),
@@ -50,11 +61,18 @@ export function readFilters(search: Search): Filters {
   }
 }
 
-/** The address of a page with some filters changed. Defaults are left out to keep it short. */
-export function filterLink(path: string, filters: Filters, change: Partial<Filters>): string {
+/** The filters as they stand in a page address. Defaults are left out to keep it short. */
+export function filterQuery(filters: Filters): URLSearchParams {
   const query = new URLSearchParams()
-  for (const [name, value] of Object.entries({ ...filters, ...change })) {
+  for (const [name, value] of Object.entries(filters)) {
+    if ((name === 'from' || name === 'to') && filters.period !== 'custom') continue
     if (value !== DEFAULTS[name as keyof Filters]) query.set(name, String(value))
   }
+  return query
+}
+
+/** The address of a page with some filters changed. */
+export function filterLink(path: string, filters: Filters, change: Partial<Filters>): string {
+  const query = filterQuery({ ...filters, ...change })
   return query.size ? `${path}?${query}` : path
 }
