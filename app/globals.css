@@ -214,14 +214,6 @@ aside { flex: 1 1 290px; min-width: 0; display: flex; flex-direction: column; ga
 .stat-choice a:hover { background: #1f5058; }
 .stat-choice a[aria-current] { border-color: var(--win); background: var(--win); color: var(--bar); }
 .stat-choice a[aria-current]::before { content: '✓ '; }
-.stat-bar { position: fixed; inset: 0 0 auto; z-index: 10; background: var(--bar); box-shadow: 0 4px 16px #0008; }
-.stat-bar > div { max-width: 1320px; margin: 0 auto; padding: 6px 20px; }
-.stat-bar button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--soft); text-align: left; cursor: pointer; }
-.stat-bar button strong { padding: 0 14px; border-radius: 20px; line-height: 34px; background: var(--win); color: var(--bar); }
-.stat-bar .change { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
-.stat-bar .stat-choice { max-height: calc(100vh - 80px); overflow-y: auto; margin: 6px 0 10px; padding: 4px; }
-.waiting { display: inline-block; width: 12px; height: 12px; margin-left: 8px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: turn .8s linear infinite; }
-@keyframes turn { to { transform: rotate(1turn); } }
 mark { background: none; color: var(--win); }
 .explained { margin: 4px 0; font-weight: 600; }
 .explained:empty { display: none; }
@@ -233,7 +225,6 @@ th.chosen, td.chosen { background: #1f5058; color: var(--text); }
   /* One row per group that scrolls sideways, so the graph stays near the top. The padding keeps the focus ring visible. */
   .stat-choice > div > div { flex-wrap: nowrap; overflow-x: auto; padding: 5px 5px 8px; margin: 0 -5px; }
   .stat-choice a[aria-current] { order: -1; }
-  .stat-bar .stat-choice > div > div { flex-wrap: wrap; overflow: visible; }
 }
 
 .positions { min-width: 860px; table-layout: fixed; border-spacing: 2px; }
