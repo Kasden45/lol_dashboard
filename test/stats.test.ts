@@ -46,14 +46,41 @@ test('a record is averaged per game, and totals show the best game instead of a 
   assert.deepEqual([statValue(spree, lines, false), statValue(spree, lines, true)], [8, 15])
 })
 
+const noLead = { levelDifferenceAt10: null, xpDifferenceAt10: null, levelDifferenceAt15: null, xpDifferenceAt15: null }
+
 test('a timeline gives solo deaths, the longest time without dying and the gold left', () => {
   const death = (minute: number, killerId: number, assistingParticipantIds?: number[]) => ({ type: 'CHAMPION_KILL', timestamp: minute * 60_000, victimId: 3, killerId, assistingParticipantIds })
   const frames = [
     { timestamp: 600_000, events: [death(5, 7), death(8, 7, [8]), { ...death(9, 7), victimId: 4 }] },
-    { timestamp: 1_800_000, events: [death(12, 0)], participantFrames: { 3: { currentGold: 900 } } },
+    { timestamp: 1_800_000, events: [death(12, 0)], participantFrames: { 3: { currentGold: 900, level: 18, xp: 20_000 } } },
   ]
-  assert.deepEqual(timelineStats({ info: { frames } }, 3), { soloDeaths: 1, longestWithoutDying: 18, unspentGold: 900 })
-  assert.deepEqual(timelineStats({ info: { frames } }, 5), { soloDeaths: 0, longestWithoutDying: 30, unspentGold: null })
+  assert.deepEqual(timelineStats({ info: { frames } }, 3, 'MIDDLE'), { ...noLead, soloDeaths: 1, longestWithoutDying: 18, unspentGold: 900 })
+  assert.deepEqual(timelineStats({ info: { frames } }, 5, 'UTILITY'), { ...noLead, soloDeaths: 0, longestWithoutDying: 30, unspentGold: null })
+})
+
+test('a timeline gives the lead over the lane opponent at 10 and 15 minutes, if the game got that far', () => {
+  const frame = (timestamp: number, level: number, xp: number) => ({
+    timestamp, events: [], participantFrames: { 2: { currentGold: 0, level, xp }, 7: { currentGold: 0, level: 8, xp: 4000 } },
+  })
+  const frames = [frame(540_200, 9, 9000), frame(600_230, 7, 3600), frame(660_250, 9, 9000), frame(899_000, 9, 4900)]
+  const leads = (participantId: number, position: string | null) => {
+    const { levelDifferenceAt10, xpDifferenceAt10, levelDifferenceAt15, xpDifferenceAt15 } = timelineStats({ info: { frames } }, participantId, position)
+    return [levelDifferenceAt10, xpDifferenceAt10, levelDifferenceAt15, xpDifferenceAt15]
+  }
+  assert.deepEqual(leads(2, 'JUNGLE'), [-1, -400, null, null])
+  assert.deepEqual(leads(7, 'JUNGLE'), [1, 400, null, null])
+  // Riot's numbering doesn't match the position, so the opponent can't be told.
+  assert.deepEqual(leads(2, 'TOP'), [null, null, null, null])
+  frames.push(frame(900_300, 10, 5100))
+  assert.deepEqual(leads(2, 'JUNGLE'), [-1, -400, 2, 1100])
+})
+
+test('leads and deficits show their sign, and are averaged even in totals', () => {
+  const lines = [line(1, 1, true, { xp: 300, level: 1 }), line(1, 2, true, { xp: -700, level: 0 }), line(1, 3, true, { xp: null, level: 0 })]
+  const show = (field: string) => formatStat(stat(field, { style: 'difference' }), statValue(stat(field, { style: 'difference' }), lines, true)!, true)
+  assert.deepEqual([show('xp'), show('level')], ['−200', '+0.33'])
+  assert.equal(formatStat(stat('level', { style: 'difference' }), -0.001, false), '0.00')
+  assert.equal(formatStat(stat('xp', { style: 'difference' }), -3.23, false), '−3')
 })
 
 test('LP ranks everyone with a change, whatever their games', () => {

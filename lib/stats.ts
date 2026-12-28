@@ -22,7 +22,7 @@ export type Stat = {
   label: string
   what: string
   inChallenges: boolean
-  style: 'count' | 'minutes' | 'rate' | 'percent' | 'best'
+  style: 'count' | 'minutes' | 'rate' | 'percent' | 'best' | 'difference'
   /** Fewer is better. */
   low: boolean
   shown: boolean
@@ -56,7 +56,7 @@ const WORKED_OUT = ['wins', 'kda', ...Object.keys(RATIOS)]
 export const isWorkedOut = (field: string) => WORKED_OUT.includes(field)
 
 /** Saved with the games by the updates, from timelines or several fields. */
-const OWN_FIELDS = ['soloDeaths', 'longestWithoutDying', 'unspentGold', 'totalPings']
+const OWN_FIELDS = ['soloDeaths', 'longestWithoutDying', 'unspentGold', 'totalPings', 'levelDifferenceAt10', 'levelDifferenceAt15', 'xpDifferenceAt10', 'xpDifferenceAt15']
 export const isRiotField = (field: string) => !isWorkedOut(field) && !OWN_FIELDS.includes(field)
 /** Counts that Riot leaves out when they are 0. New stats from these fields start with missingZero on. */
 export const LEFT_OUT_WHEN_ZERO = ['teleportTakedowns', 'soloTurretsLategame']
@@ -91,6 +91,11 @@ export function statValue(stat: Stat, lines: Line[], total: boolean): number | n
 
 export function formatStat(stat: Stat, value: number, total: boolean): string {
   if (stat.style === 'percent') return `${Math.round(value)}%`
+  if (stat.style === 'difference') {
+    // XP runs into the hundreds, while levels differ by one or two.
+    const size = Math.abs(value).toFixed(stat.field.startsWith('xp') ? 0 : 2)
+    return `${Number(size) === 0 ? '' : value > 0 ? '+' : '−'}${size}`
+  }
   if (Object.hasOwn(RATIOS, stat.field)) return value.toFixed(RATIOS[stat.field].decimals)
   if (value === 0 || (total && canTotal(stat)) || Math.abs(value) >= 100) return String(Math.round(value))
   // Rare things, such as stolen buffs, need more decimals to tell players apart. A pentakill needs the third.

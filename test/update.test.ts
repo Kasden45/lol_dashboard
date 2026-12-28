@@ -12,7 +12,7 @@ let sql: Sql
 before(async () => {
   sql = connect(url)
   await sql`drop schema if exists lol cascade`
-  assert.deepEqual(await migrate(sql), ['001_init.sql', '002_seasons.sql', '003_stats.sql', '004_weekly.sql', '005_more_stats.sql', '006_live.sql', '007_positions.sql', '008_farm_stats.sql', '009_timelines.sql', '010_missing_zero.sql'])
+  assert.deepEqual(await migrate(sql), ['001_init.sql', '002_seasons.sql', '003_stats.sql', '004_weekly.sql', '005_more_stats.sql', '006_live.sql', '007_positions.sql', '008_farm_stats.sql', '009_timelines.sql', '010_missing_zero.sql', '011_lane_differences.sql'])
 })
 after(() => sql.end())
 beforeEach(async () => {
@@ -61,7 +61,7 @@ function fakeRiot(matches: Match[] = []) {
     },
     async timeline(id: string): Promise<Timeline> {
       riot.timelines.push(id)
-      return { info: { frames: [{ timestamp: 1_800_000, events: [], participantFrames: { 1: { currentGold: 250 } } }] } }
+      return { info: { frames: [{ timestamp: 1_800_000, events: [], participantFrames: { 1: { currentGold: 250, level: 16, xp: 15_000 } } }] } }
     },
     async match(id: string) {
       riot.fetched.push(id)
