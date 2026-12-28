@@ -65,6 +65,8 @@ export default async function Champions({ searchParams }: { searchParams: Promis
     : `No champions to show, ${range.name}`
   const extra = stat && stat.field !== 'wins' && stat.field !== 'kda' ? stat : undefined
 
+  const chosenColumn = (field: string) => (stat?.field === field ? 'chosen' : undefined)
+
   return (
     <>
       <Header path="/champions" filters={filters} />
@@ -76,21 +78,27 @@ export default async function Champions({ searchParams }: { searchParams: Promis
         ) : (
           <>
             <section className="panel" id="positions">
-              <h2>{stat.label} by position</h2>
-              <p>
+              <div className="stat-choice">
+                {(Object.keys(SECTIONS) as Section[]).map((section) => {
+                  const choices = stats.filter((one) => one.section === section)
+                  return choices.length > 0 && (
+                    <div key={section} role="group" aria-label={`Stats: ${SECTIONS[section]}`}>
+                      <strong>{SECTIONS[section]}</strong>
+                      <div>
+                        {choices.map((one) => (
+                          <Link key={one.field} href={filterLink('/champions', filters, { sort: one.field })} prefetch={false} scroll={false} aria-current={one === stat ? 'true' : undefined}>{one.label}</Link>
+                        ))}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+              <h2><mark>{stat.label}</mark> by position</h2>
+              <p className="explained">{stat.what}</p>
+              <p className="quiet">
                 The bar is the share of a player’s games in that position. The number below it is their {canTotal(stat) ? 'average per game' : 'average'} there.
                 Blue is better than that player’s own average, red is worse, plain means close to it or fewer than {MIN_GAMES} games.
               </p>
-              <details className="picker">
-                <summary>Choose a stat</summary>
-                {(Object.keys(SECTIONS) as Section[]).map((section) => (
-                  <div key={section} className="choices" role="group" aria-label={SECTIONS[section]}>
-                    {stats.filter((one) => one.section === section).map((one) => (
-                      <Link key={one.field} href={filterLink('/champions', filters, { sort: one.field })} prefetch={false} scroll={false} aria-current={one === stat ? 'true' : undefined}>{one.label}</Link>
-                    ))}
-                  </div>
-                ))}
-              </details>
               <div className="scroll">
                 <table className="positions">
                   <thead>
@@ -157,7 +165,10 @@ export default async function Champions({ searchParams }: { searchParams: Promis
                     <thead>
                       <tr>
                         <th scope="col" className="left pin">Champion</th>
-                        {['Games', 'Won – lost', 'Win rate', 'KDA', ...(extra ? [extra.label] : [])].map((label) => <th key={label} scope="col">{label}</th>)}
+                        {['Games', 'Won – lost'].map((label) => <th key={label} scope="col">{label}</th>)}
+                        <th scope="col" className={chosenColumn('wins')}>Win rate</th>
+                        <th scope="col" className={chosenColumn('kda')}>KDA</th>
+                        {extra && <th scope="col" className="chosen">{extra.label}</th>}
                       </tr>
                     </thead>
                     <tbody>
@@ -168,9 +179,9 @@ export default async function Champions({ searchParams }: { searchParams: Promis
                             <th scope="row" className="left pin"><span className="who"><ChampionIcon src={icon(pick.champion)} /><span>{championName(pick.champion)}<small>{names.get(pick.playerId)}</small></span></span></th>
                             <td>{pick.record.games}</td>
                             <td>{pick.record.won} – {pick.record.lost}</td>
-                            <td><strong>{percent(winRate(pick.lines)!)}</strong></td>
-                            <td>{kda(pick.lines)!.toFixed(1)}</td>
-                            {extra && <td>{value === null ? '–' : formatStat(extra, value, false)}</td>}
+                            <td className={chosenColumn('wins')}><strong>{percent(winRate(pick.lines)!)}</strong></td>
+                            <td className={chosenColumn('kda')}>{kda(pick.lines)!.toFixed(1)}</td>
+                            {extra && <td className="chosen">{value === null ? '–' : formatStat(extra, value, false)}</td>}
                           </tr>
                         )
                       })}
@@ -181,7 +192,7 @@ export default async function Champions({ searchParams }: { searchParams: Promis
               <p className="note">
                 {listed.length > SHOWN && `The first ${SHOWN} of ${listed.length} picks. `}
                 Picks with fewer than {MIN_PICK_GAMES} games are faded{filters.order === 'record' ? ' and listed last' : ''}, because a win rate says little there.
-                {extra && ` ${extra.label} follows the stat chosen above.`}
+                {stat && <> The highlighted column is the stat chosen above. <Link className="inline" href="#positions">Choose another</Link></>}
               </p>
             </section>
           </>

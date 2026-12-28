@@ -206,6 +206,27 @@ aside { flex: 1 1 290px; min-width: 0; display: flex; flex-direction: column; ga
 .picker input { width: 20px; height: 20px; margin: 0; accent-color: var(--win); }
 .picker button { min-height: 36px; padding: 0; border: 0; background: none; color: var(--text); font-weight: 600; text-decoration: underline; cursor: pointer; }
 
+.stat-choice { display: grid; gap: 10px; margin-bottom: 22px; }
+.stat-choice > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; }
+.stat-choice strong { line-height: 40px; }
+.stat-choice > div > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.stat-choice a { flex: none; min-height: 40px; padding: 0 14px; border: 1px solid #4d8088; border-radius: 20px; line-height: 38px; color: var(--soft); font-weight: 600; white-space: nowrap; }
+.stat-choice a:hover { background: #1f5058; }
+.stat-choice a[aria-current] { border-color: var(--win); background: var(--win); color: var(--bar); }
+.stat-choice a[aria-current]::before { content: '✓ '; }
+mark { background: none; color: var(--win); }
+.explained { margin: 4px 0; font-weight: 600; }
+.explained:empty { display: none; }
+#positions > .scroll { margin-top: 12px; }
+th.chosen, td.chosen { background: #1f5058; color: var(--text); }
+@media (max-width: 600px) {
+  .stat-choice > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .stat-choice strong { line-height: 28px; }
+  /* One row per group that scrolls sideways, so the graph stays near the top. The padding keeps the focus ring visible. */
+  .stat-choice > div > div { flex-wrap: nowrap; overflow-x: auto; padding: 5px 5px 8px; margin: 0 -5px; }
+  .stat-choice a[aria-current] { order: -1; }
+}
+
 .positions { min-width: 860px; table-layout: fixed; border-spacing: 2px; }
 .positions :is(th, td) { padding: 8px 10px; border-bottom: 0; border-radius: 6px; }
 .positions :is(th, td):first-child { width: 150px; }
