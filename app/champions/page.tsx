@@ -5,7 +5,7 @@ import { db } from '../../lib/db.ts'
 import { filterLink, readFilters, type Search } from '../../lib/filters.ts'
 import { readLines, readPlayers, readRange, readStats } from '../../lib/games.ts'
 import {
-  formatStat, kda, MIN_GAMES, MIN_PICK_GAMES, picks, POSITIONS, positionShares, SECTIONS, statValue, winRate, type Line, type Section, type Stat,
+  canTotal, formatStat, kda, MIN_GAMES, MIN_PICK_GAMES, picks, POSITIONS, positionShares, SECTIONS, statValue, winRate, type Line, type Section, type Stat,
 } from '../../lib/stats.ts'
 import { ChampionIcon } from '../champion-icon.tsx'
 import { championName, FilterBar, Header, NoGames } from '../parts.tsx'
@@ -78,7 +78,7 @@ export default async function Champions({ searchParams }: { searchParams: Promis
             <section className="panel" id="positions">
               <h2>{stat.label} by position</h2>
               <p>
-                The bar is the share of a player’s games in that position. The number below it is their {stat.style === 'count' || stat.style === 'minutes' ? 'average per game' : 'average'} there.
+                The bar is the share of a player’s games in that position. The number below it is their {canTotal(stat) ? 'average per game' : 'average'} there.
                 Blue is better than that player’s own average, red is worse, plain means close to it or fewer than {MIN_GAMES} games.
               </p>
               <details className="picker">

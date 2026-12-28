@@ -3,7 +3,7 @@ import { readNewFields, readPlayerStatus, readSeasons, type PlayerStatus } from 
 import { hasBackupStore, readBackupState } from '../../lib/backup.ts'
 import { db } from '../../lib/db.ts'
 import { readStats, TIME_ZONE } from '../../lib/games.ts'
-import { canTotal, isWorkedOut, SECTIONS } from '../../lib/stats.ts'
+import { canTotal, isRiotField, isWorkedOut, SECTIONS } from '../../lib/stats.ts'
 import { challengeRule, readChallenge, readIdeas, readTitles, votingIsOn, weekStart, type Idea, type Title } from '../../lib/weekly.ts'
 import { Header } from '../parts.tsx'
 import {
@@ -11,7 +11,7 @@ import {
   saveIdeaAction, saveSeasonAction, saveStatAction, saveTitleAction, votingAction,
 } from './actions.ts'
 
-const STYLES = [['count', 'Number'], ['minutes', 'Seconds, shown as minutes'], ['rate', 'Already an average'], ['percent', 'Percentage']] as const
+const STYLES = [['count', 'Number'], ['minutes', 'Seconds, shown as minutes'], ['rate', 'Already an average'], ['percent', 'Percentage'], ['best', 'Record in one game']] as const
 
 const count = (games: number) => (games === 1 ? '1 game' : `${games.toLocaleString('en-GB')} games`)
 const day = (date: Date) => date.toLocaleDateString('en-GB', { timeZone: TIME_ZONE, day: 'numeric', month: 'long', year: 'numeric' })
@@ -189,7 +189,7 @@ export default async function Admin({ searchParams }: { searchParams: Search }) 
                 <label className="tick"><input type="checkbox" name="low" defaultChecked={stat.low} />Lowest is best</label>
                 <button type="submit">Save</button>
               </form>
-              {!isWorkedOut(stat.field) && <p className="quiet">Riot field: {stat.field}</p>}
+              {isRiotField(stat.field) && <p className="quiet">Riot field: {stat.field}</p>}
             </details>
           ))}
         </section>

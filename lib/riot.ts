@@ -24,6 +24,17 @@ export type Match = {
   }
 }
 
+/** Everything that happened in a match, with a frame for every minute. */
+export type Timeline = {
+  info: {
+    frames: {
+      timestamp: number
+      events: { type: string; timestamp: number; killerId?: number; victimId?: number; assistingParticipantIds?: number[] }[]
+      participantFrames?: Record<string, { currentGold: number }>
+    }[]
+  }
+}
+
 /** A game being played. Riot leaves out positions, scores and gold, and the IDs of players who hide their name. */
 export type ActiveGame = {
   gameId: number
@@ -86,6 +97,10 @@ export class Riot {
 
   match(id: string) {
     return this.get<Match>(REGION, `/lol/match/v5/matches/${id}`)
+  }
+
+  timeline(id: string) {
+    return this.get<Timeline>(REGION, `/lol/match/v5/matches/${id}/timeline`)
   }
 
   /** The game a player is in right now, or null. */

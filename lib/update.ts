@@ -1,9 +1,10 @@
 import type { Sql } from './db.ts'
-import { OutOfTime, QUEUES, RiotError, type Match, type RankEntry, type Riot } from './riot.ts'
+import { OutOfTime, QUEUES, RiotError, type Match, type RankEntry, type Riot, type Timeline } from './riot.ts'
+import { timelineStats } from './timeline.ts'
 import { turnWeek } from './weekly.ts'
 
 /** The parts of the Riot client that an update uses. */
-export type RiotSource = Pick<Riot, 'accountByRiotId' | 'accountByPuuid' | 'ranks' | 'match' | 'matchIds'>
+export type RiotSource = Pick<Riot, 'accountByRiotId' | 'accountByPuuid' | 'ranks' | 'match' | 'matchIds' | 'timeline'>
 
 type Player = { id: number; game_name: string; tag_line: string; puuid: string | null; name_checked_at: Date | null }
 
@@ -35,6 +36,7 @@ export async function update(sql: Sql, riot: RiotSource): Promise<Summary | null
     })
     await forEachPlayer(sql, reached, summary, (player) => listMatches(sql, riot, player, player.puuid!))
     await fetchMatches(sql, riot, summary)
+    await fetchTimelines(sql, riot, summary)
   } catch (error) {
     if (!(error instanceof OutOfTime)) summary.errors.push(message(error))
   } finally {
@@ -172,6 +174,48 @@ async function fetchMatches(sql: Sql, riot: RiotSource, summary: Summary) {
   }
 }
 
+/** Reads the timelines of saved matches, newest first. Each is another request, so past games fill in over several updates. */
+async function fetchTimelines(sql: Sql, riot: RiotSource, summary: Summary) {
+  for (;;) {
+    const [next] = await sql`
+      select match_id from lol.pending_timelines where retry_at <= now()
+      order by split_part(match_id, '_', 2)::bigint desc limit 1`
+    if (!next) return
+    await sql`update lol.update_lock set locked_until = now() + ${LOCK}::text::interval`
+    try {
+      await saveTimeline(sql, next.match_id, await riot.timeline(next.match_id))
+    } catch (error) {
+      if (error instanceof OutOfTime || isKeyProblem(error)) throw error
+      // Riot deletes timelines before matches, so one that is gone is not a problem to report.
+      const gone = error instanceof RiotError && error.status === 404
+      if (!gone) summary.errors.push(`Timeline of ${next.match_id}: ${message(error)}`)
+      await sql`
+        update lol.pending_timelines set attempts = attempts + 1, last_error = ${message(error)},
+          retry_at = case when attempts + 1 < ${gone ? 3 : MAX_ATTEMPTS}::int then now() + interval '10 minutes' * power(2, attempts) end
+        where match_id = ${next.match_id}`
+    }
+  }
+}
+
+/** Adds what the timeline tells to each tracked player's stats for the match. */
+async function saveTimeline(sql: Sql, matchId: string, timeline: Timeline) {
+  await sql.begin(async (tx) => {
+    const players = await tx<{ player_id: number; number: number | null }[]>`
+      select player_id, (data ->> 'participantId')::int as number from lol.player_matches where match_id = ${matchId}`
+    for (const { player_id, number } of players) {
+      if (number === null) continue
+      await tx`
+        update lol.player_matches set data = data || ${tx.json(timelineStats(timeline, number))}
+        where match_id = ${matchId} and player_id = ${player_id}`
+    }
+    await tx`delete from lol.pending_timelines where match_id = ${matchId}`
+  })
+}
+
+/** Riot counts each kind of ping by itself. */
+const totalPings = (data: Record<string, unknown>) =>
+  Object.entries(data).reduce((sum, [field, value]) => (field.endsWith('Pings') && typeof value === 'number' ? sum + value : sum), 0)
+
 /** Saves a match with a row for every tracked player in it. */
 export async function saveMatch(sql: Sql, match: Match, playerIds: Map<string, number>) {
   const { matchId } = match.metadata
@@ -195,12 +239,16 @@ export async function saveMatch(sql: Sql, match: Match, playerIds: Map<string, n
         group by 1, 2 order by 1, 2
         on conflict (champion_id, position) do update set games = champion_positions.games + excluded.games`
     }
+    let news = 0
     for (const { puuid, ...data } of mine) {
-      await tx`
+      const saved = await tx`
         insert into lol.player_matches (match_id, player_id, team_id, win, data)
-        values (${matchId}, ${playerIds.get(puuid)!}, ${data.teamId as number}, ${data.win as boolean}, ${tx.json(data as never)})
-        on conflict do nothing`
+        values (${matchId}, ${playerIds.get(puuid)!}, ${data.teamId as number}, ${data.win as boolean}, ${tx.json({ ...data, totalPings: totalPings(data) } as never)})
+        on conflict do nothing returning player_id`
+      news += saved.length
     }
+    // Also when only a player is new, since the timeline is read for each of them.
+    if (news && !remake) await tx`insert into lol.pending_timelines (match_id) values (${matchId}) on conflict do nothing`
     await tx`delete from lol.pending_matches where match_id = ${matchId}`
   })
 }

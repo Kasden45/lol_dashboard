@@ -22,7 +22,7 @@ export type Stat = {
   label: string
   what: string
   inChallenges: boolean
-  style: 'count' | 'minutes' | 'rate' | 'percent'
+  style: 'count' | 'minutes' | 'rate' | 'percent' | 'best'
   /** Fewer is better. */
   low: boolean
   shown: boolean
@@ -30,7 +30,7 @@ export type Stat = {
 }
 
 /** The groups that stats are sorted into. The leaderboard starts with the main ones. */
-export const SECTIONS = { main: 'Main', fighting: 'Fighting', lane: 'Lane and gold' } as const
+export const SECTIONS = { main: 'Main', fighting: 'Fighting', lane: 'Lane and gold', other: 'Other' } as const
 export type Section = keyof typeof SECTIONS
 
 /** Riot's names for the positions, in the usual order. */
@@ -53,8 +53,12 @@ export const RATIO_FIELDS = Object.values(RATIOS).flatMap(({ over, under }) => [
 const WORKED_OUT = ['wins', 'kda', ...Object.keys(RATIOS)]
 export const isWorkedOut = (field: string) => WORKED_OUT.includes(field)
 
-/** Can also be shown as a total. */
-export const canTotal = (stat: Stat) => stat.style === 'count' || stat.style === 'minutes'
+/** Saved with the games by the updates, from timelines or several fields. */
+const OWN_FIELDS = ['soloDeaths', 'longestWithoutDying', 'unspentGold', 'totalPings']
+export const isRiotField = (field: string) => !isWorkedOut(field) && !OWN_FIELDS.includes(field)
+
+/** Can also be shown as a total, or as the best game for a record. */
+export const canTotal = (stat: Stat) => stat.style === 'count' || stat.style === 'minutes' || stat.style === 'best'
 
 export function sum(lines: Line[], field: string): number {
   return lines.reduce((total, line) => total + (line.values[field] ?? 0), 0)
@@ -76,6 +80,7 @@ export function statValue(stat: Stat, lines: Line[], total: boolean): number | n
   // Riot leaves some fields out of some games, and those games don't count towards the average.
   const known = lines.filter((line) => line.values[stat.field] != null)
   if (!known.length) return null
+  if (total && stat.style === 'best') return Math.max(...known.map((line) => line.values[stat.field]!))
   const scale = stat.style === 'percent' ? 100 : stat.style === 'minutes' ? 1 / 60 : 1
   return (sum(known, stat.field) / (total && canTotal(stat) ? 1 : known.length)) * scale
 }

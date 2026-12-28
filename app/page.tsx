@@ -7,7 +7,7 @@ import { filterLink, readFilters, type Search } from '../lib/filters.ts'
 import { readLive } from '../lib/live.ts'
 import { readLines, readLp, readPlayers, readRange, readStats, TIME_ZONE } from '../lib/games.ts'
 import { QUEUES } from '../lib/riot.ts'
-import { formatStat, isWorkedOut, leaderboard, MIN_GAMES, POSITIONS, SECTIONS, type Row, type Section } from '../lib/stats.ts'
+import { formatStat, isRiotField, leaderboard, MIN_GAMES, POSITIONS, SECTIONS, type Row, type Section } from '../lib/stats.ts'
 import { challengeRule, readWeek } from '../lib/weekly.ts'
 import { ColumnPicker } from './columns.tsx'
 import { LiveGames } from './live.tsx'
@@ -132,6 +132,7 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
           </div>
           <p className="note">
             Select a column to rank by it, and again to turn the order around. Select a name to open that player. Averages rank players with at least {MIN_GAMES} games.{' '}
+            {filters.total && 'Records, such as the largest killing spree, show the highest game instead of a total. '}
             {lpColumn && !hasLp && `Nobody has LP changes for ${range.name}, so the win rate decides the order. `}
             {showLp
               ? `LP here is ${lpQueue.name} only, since each queue has its own ladder. ${lp?.since
@@ -171,7 +172,7 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
               <div key={stat.field}>
                 <strong>{stat.label}</strong>
                 <p>{stat.what}</p>
-                {!isWorkedOut(stat.field) && <small>Riot field: {stat.field}</small>}
+                {isRiotField(stat.field) && <small>Riot field: {stat.field}</small>}
               </div>
             ))}
           </div>
