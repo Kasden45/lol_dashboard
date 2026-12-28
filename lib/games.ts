@@ -4,28 +4,44 @@ import { isWorkedOut, RATIO_FIELDS, type Line, type Lp, type Player, type Stat, 
 
 export const TIME_ZONE = 'Europe/Warsaw'
 
-export type Range = { from: Date; to: Date; name: string; hasEarlier: boolean }
+export type Range = {
+  from: Date
+  to: Date
+  /** How a sentence calls it, such as "last week". */
+  name: string
+  /** The days it covers, such as "21 – 27 Dec 2026". */
+  dates: string
+  hasEarlier: boolean
+}
 
 const formatDay = (date: Date) => date.toLocaleDateString('en-GB', { timeZone: TIME_ZONE, day: 'numeric', month: 'long' })
+
+const shortDay = new Intl.DateTimeFormat('en-GB', { timeZone: TIME_ZONE, day: 'numeric', month: 'short', year: 'numeric' })
+
+/** The days from one moment until just before another, such as "28 Dec 2026 – 3 Jan 2027". */
+export const formatDates = (from: Date, to: Date) => shortDay.formatRange(from, new Date(to.getTime() - 1))
 
 /** The dates of a week (Monday to Sunday), month or season on the EUNE server's clock. */
 export async function readRange(sql: Sql, { period, back }: Pick<Filters, 'period' | 'back'>, now = new Date()): Promise<Range> {
   const [{ oldest }] = await sql`select min(ended_at) as oldest from lol.matches`
-  let range: { from: Date; to: Date; name: string }
+  let range: Omit<Range, 'hasEarlier'>
   if (period === 'season') {
     const seasons = await sql<{ name: string; starts_at: Date }[]>`select name, starts_at from lol.seasons where starts_at <= ${now} order by starts_at desc`
     const index = Math.min(back, seasons.length - 1)
-    range = { from: seasons[index].starts_at, to: seasons[index - 1]?.starts_at ?? now, name: `season ${seasons[index].name}` }
+    const { name, starts_at: from } = seasons[index]
+    const next = seasons[index - 1]?.starts_at
+    range = { from, to: next ?? now, name: `season ${name}`, dates: `Season ${name}, ${next ? formatDates(from, next) : `since ${shortDay.format(from)}`}` }
   } else {
     const [row] = await sql<{ from: Date; to: Date }[]>`
       select start at time zone ${TIME_ZONE} as "from", (start + ${`1 ${period}`}::text::interval) at time zone ${TIME_ZONE} as "to"
       from (select date_trunc(${period}, ${now}::timestamptz at time zone ${TIME_ZONE}) - ${`${back} ${period}`}::text::interval as start) t`
     const lastDay = new Date(row.to.getTime() - 1)
+    const month = row.from.toLocaleDateString('en-GB', { timeZone: TIME_ZONE, month: 'long', year: 'numeric' })
     const name = back === 0 ? `this ${period}`
       : back === 1 ? `last ${period}`
-      : period === 'month' ? row.from.toLocaleDateString('en-GB', { timeZone: TIME_ZONE, month: 'long', year: 'numeric' })
+      : period === 'month' ? month
       : `${formatDay(row.from)} to ${formatDay(lastDay)}`
-    range = { ...row, name }
+    range = { ...row, name, dates: period === 'month' ? month : formatDates(row.from, row.to) }
   }
   return { ...range, hasEarlier: oldest !== null && oldest < range.from }
 }

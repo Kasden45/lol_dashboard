@@ -41,6 +41,7 @@ export function FilterBar({ path, filters, range }: { path: Path; filters: Filte
       </div>
       <div className="choices" role="group" aria-label="Move through time">
         {step('Earlier', filters.back + 1, range.hasEarlier)}
+        <strong className="dates">{range.dates}</strong>
         {step('Later', filters.back - 1, filters.back > 0)}
       </div>
       <div className="choices" role="group" aria-label="Games">

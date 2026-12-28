@@ -28,6 +28,18 @@ test('a past season ends where the next one starts', async () => {
   assert.equal(range.to.toISOString(), '2026-01-08T11:00:00.000Z')
 })
 
+test('a range says which days it covers', async () => {
+  const dates = async (period: 'week' | 'month' | 'season', back: number, now: string) =>
+    (await readRange(sql, { period, back }, new Date(now))).dates.replace(/\s/g, ' ')
+  assert.equal(await dates('week', 1, '2026-12-28T12:00Z'), '21 – 27 Dec 2026')
+  assert.equal(await dates('week', 0, '2026-12-28T12:00Z'), '28 Dec 2026 – 3 Jan 2027')
+  // Already Monday the 1st in Warsaw, but still Sunday in UTC.
+  assert.equal(await dates('week', 0, '2027-01-31T23:30Z'), '1 – 7 Feb 2027')
+  assert.equal(await dates('month', 0, '2027-01-31T23:30Z'), 'February 2027')
+  assert.equal(await dates('season', 0, '2026-06-01T00:00Z'), 'Season 2026, since 8 Jan 2026')
+  assert.equal(await dates('season', 1, '2026-06-01T00:00Z'), 'Season 2025, 9 Jan 2025 – 8 Jan 2026')
+})
+
 test('games come with their stats, group size and LP, and remakes are left out', async () => {
   const ended = new Date('2026-12-23T12:00Z')
   const match = (id: string, remake: boolean) => ({
