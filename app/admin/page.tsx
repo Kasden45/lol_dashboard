@@ -11,7 +11,7 @@ import {
   saveIdeaAction, saveSeasonAction, saveStatAction, saveTitleAction, votingAction,
 } from './actions.ts'
 
-const STYLES = [['count', 'Number'], ['minutes', 'Seconds, shown as minutes'], ['rate', 'Already an average'], ['percent', 'Percentage'], ['best', 'Record in one game']] as const
+const STYLES = [['count', 'Number'], ['minutes', 'Seconds, shown as minutes'], ['rate', 'Already an average'], ['percent', 'Percentage'], ['best', 'Record in one game'], ['difference', 'Lead or deficit']] as const
 
 const count = (games: number) => (games === 1 ? '1 game' : `${games.toLocaleString('en-GB')} games`)
 const day = (date: Date) => date.toLocaleDateString('en-GB', { timeZone: TIME_ZONE, day: 'numeric', month: 'long', year: 'numeric' })

@@ -30,7 +30,7 @@ export type Timeline = {
     frames: {
       timestamp: number
       events: { type: string; timestamp: number; killerId?: number; victimId?: number; assistingParticipantIds?: number[] }[]
-      participantFrames?: Record<string, { currentGold: number }>
+      participantFrames?: Record<string, { currentGold: number; level: number; xp: number }>
     }[]
   }
 }

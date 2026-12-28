@@ -200,12 +200,12 @@ async function fetchTimelines(sql: Sql, riot: RiotSource, summary: Summary) {
 /** Adds what the timeline tells to each tracked player's stats for the match. */
 async function saveTimeline(sql: Sql, matchId: string, timeline: Timeline) {
   await sql.begin(async (tx) => {
-    const players = await tx<{ player_id: number; number: number | null }[]>`
-      select player_id, (data ->> 'participantId')::int as number from lol.player_matches where match_id = ${matchId}`
-    for (const { player_id, number } of players) {
+    const players = await tx<{ player_id: number; number: number | null; position: string | null }[]>`
+      select player_id, (data ->> 'participantId')::int as number, data ->> 'teamPosition' as position from lol.player_matches where match_id = ${matchId}`
+    for (const { player_id, number, position } of players) {
       if (number === null) continue
       await tx`
-        update lol.player_matches set data = data || ${tx.json(timelineStats(timeline, number))}
+        update lol.player_matches set data = data || ${tx.json(timelineStats(timeline, number, position))}
         where match_id = ${matchId} and player_id = ${player_id}`
     }
     await tx`delete from lol.pending_timelines where match_id = ${matchId}`
