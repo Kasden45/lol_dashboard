@@ -17,8 +17,12 @@ const count = (games: number) => (games === 1 ? '1 game' : `${games} games`)
 const percent = (value: number) => `${Math.round(value)}%`
 
 /** Blue where a player does better than their own average, red where worse, stronger the further away. */
-function shade(stat: Stat, value: number, usual: number): string | undefined {
-  const difference = ((value - usual) / (Math.abs(usual) || 1)) * (stat.low ? -1 : 1)
+function shade(stat: Stat, value: number, usual: number, lines: Line[]): string | undefined {
+  // Leads and deficits average out near zero, so they are compared with the size of a usual one.
+  const size = stat.style === 'difference'
+    ? statValue(stat, lines.map((line) => ({ ...line, values: { [stat.field]: line.values[stat.field] == null ? null : Math.abs(line.values[stat.field]!) } })), false)!
+    : Math.abs(usual)
+  const difference = ((value - usual) / (size || 1)) * (stat.low ? -1 : 1)
   if (Math.abs(difference) < 0.05) return undefined
   return `rgba(${difference > 0 ? '143, 212, 255' : '255, 138, 107'}, ${(0.08 + Math.min(1, Math.abs(difference) / 0.5) * 0.34).toFixed(2)})`
 }
@@ -33,7 +37,7 @@ function PositionRow({ name, lines, stat }: { name: string; lines: Line[]; stat:
         const value = statValue(stat, here, false)
         if (!here.length) return <td key={position} className="empty">–</td>
         return (
-          <td key={position} style={{ background: value !== null && usual !== null && here.length >= MIN_GAMES ? shade(stat, value, usual) : undefined }}>
+          <td key={position} style={{ background: value !== null && usual !== null && here.length >= MIN_GAMES ? shade(stat, value, usual, lines) : undefined }}>
             <div className="share"><span><i style={{ width: `${share}%` }} /></span>{percent(share)}</div>
             <div className="value"><strong>{value === null ? '–' : formatStat(stat, value, false)}</strong><small>{count(here.length)}</small></div>
           </td>
