@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { after, before, beforeEach, test } from 'node:test'
 import { connect, type Sql } from '../lib/db.ts'
 import { addRoster, migrate, scheduleUpdates } from '../lib/migrate.ts'
-import { OutOfTime, RiotError, type Match, type RankEntry } from '../lib/riot.ts'
+import { OutOfTime, RiotError, type Match, type RankEntry, type Timeline } from '../lib/riot.ts'
 import { creditMatches, saveMatch, saveRanks, update, type RiotSource } from '../lib/update.ts'
 
 const url = process.env.TEST_DATABASE_URL
@@ -12,7 +12,7 @@ let sql: Sql
 before(async () => {
   sql = connect(url)
   await sql`drop schema if exists lol cascade`
-  assert.deepEqual(await migrate(sql), ['001_init.sql', '002_seasons.sql', '003_stats.sql', '004_weekly.sql', '005_more_stats.sql'])
+  assert.deepEqual(await migrate(sql), ['001_init.sql', '002_seasons.sql', '003_stats.sql', '004_weekly.sql', '005_more_stats.sql', '006_live.sql', '007_positions.sql', '008_farm_stats.sql', '009_timelines.sql'])
 })
 after(() => sql.end())
 beforeEach(async () => {
@@ -38,6 +38,7 @@ function fakeRiot(matches: Match[] = []) {
     key: 'one',
     entries: [] as RankEntry[],
     fetched: [] as string[],
+    timelines: [] as string[],
     listed: [] as (Date | undefined)[],
     check(puuid: string) {
       if (!puuid.startsWith(riot.key)) throw new RiotError(400, 'x')
@@ -57,6 +58,10 @@ function fakeRiot(matches: Match[] = []) {
     async matchIds(puuid: string, queue: number, since?: Date) {
       riot.listed.push(since)
       return matches.filter((m) => m.info.queueId === queue && m.info.participants.some((p) => p.puuid === puuid)).map((m) => m.metadata.matchId)
+    },
+    async timeline(id: string): Promise<Timeline> {
+      riot.timelines.push(id)
+      return { info: { frames: [{ timestamp: 1_800_000, events: [], participantFrames: { 1: { currentGold: 250 } } }] } }
     },
     async match(id: string) {
       riot.fetched.push(id)
@@ -131,6 +136,36 @@ test('an update saves shared matches once, then only looks for new ones', async 
   assert.equal((await update(sql, riot))?.matchesSaved, 0)
   assert.equal(riot.fetched.length, 2)
   assert.ok(riot.listed.every((since) => since instanceof Date))
+})
+
+test('each match’s timeline is read once and adds to the player’s stats, and a missing one is given up', async () => {
+  await addRoster(sql, 'Ann#EUNE')
+  const matches = [1, 2, 3].map((n) => game(`EUN1_${n}`, at(n), [['one-Ann', 100, true]], 420, n === 3))
+  for (const match of matches) Object.assign(match.info.participants[0], { participantId: 1, pushPings: 2, enemyMissingPings: 3 })
+  const riot = fakeRiot(matches)
+  const read = riot.timeline
+  riot.timeline = async (id) => {
+    if (id === 'EUN1_1') throw new RiotError(404, 'x')
+    return read(id)
+  }
+  assert.deepEqual((await update(sql, riot))?.errors, [])
+  await update(sql, riot)
+  // Remakes don't count anywhere, so theirs is never read.
+  assert.deepEqual(riot.timelines, ['EUN1_2'])
+  const [saved] = await sql`select data from lol.player_matches where match_id = 'EUN1_2'`
+  assert.deepEqual([saved.data.soloDeaths, saved.data.longestWithoutDying, saved.data.unspentGold, saved.data.totalPings], [0, 30, 250, 5])
+  assert.deepEqual((await sql`select match_id from lol.pending_timelines`).map((row) => row.match_id), ['EUN1_1'])
+  for (let i = 0; i < 4; i++) {
+    await sql`update lol.pending_timelines set retry_at = now() where retry_at is not null`
+    await update(sql, riot)
+  }
+  assert.equal((await sql`select retry_at from lol.pending_timelines`)[0].retry_at, null)
+
+  // Someone added later gets the timeline of a match that was already saved.
+  await sql`insert into lol.players (game_name, tag_line, puuid) values ('Bob', 'EUNE', 'one-Bob')`
+  matches[1].info.participants.push({ puuid: 'one-Bob', teamId: 200, win: false, participantId: 2 })
+  await update(sql, riot)
+  assert.equal((await sql`select data from lol.player_matches where player_id = 2 and match_id = 'EUN1_2'`)[0].data.soloDeaths, 0)
 })
 
 test('a new API key brings new player IDs without losing or repeating anything', async () => {

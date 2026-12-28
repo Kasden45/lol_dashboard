@@ -252,3 +252,32 @@ h3 { margin: 0; font: 700 20px/1.1 'Barlow Condensed', 'Arial Narrow', sans-seri
 .round > div > :last-child i { border-radius: 0 4px 4px 0; background: var(--loss); }
 
 .inline { text-decoration: underline; font-weight: 600; }
+
+.live { display: flex; flex-direction: column; gap: 10px; }
+.live-games { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 16px; }
+.live-game { display: flex; flex-direction: column; gap: 12px; border-top: 4px solid var(--win); }
+.live-game h2 { display: flex; justify-content: space-between; gap: 16px; }
+.live-game h2 > :last-child { color: var(--win); font-variant-numeric: tabular-nums; }
+.live-game p { font-size: 15px; color: var(--soft); }
+.live-game table { table-layout: fixed; }
+.live-game :is(th, td) { padding: 7px 10px 7px 0; text-align: left; vertical-align: top; white-space: normal; overflow-wrap: anywhere; }
+.live-game thead th { font-size: 13px; }
+.live-game thead th:first-child:nth-last-child(3) { width: 84px; }
+.live-game tbody th { color: var(--quiet); }
+.live-game tbody th { line-height: 32px; }
+.live-game td { color: var(--soft); }
+.champion { display: flex; gap: 10px; }
+.icon { display: block; flex: none; width: 32px; height: 32px; border-radius: 6px; background: var(--ground); }
+.champion > span { min-width: 0; padding-top: 4px; line-height: 24px; }
+.friend { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; color: var(--text); }
+.friend a { color: var(--win); font-weight: 700; }
+.friend a:hover { text-decoration: underline; }
+.friend small { flex-basis: 100%; }
+
+@media (max-width: 600px) {
+  .live-game thead th:first-child:nth-last-child(3) { width: 68px; }
+  .live-game tbody th { font-size: 15px; }
+  .champion { gap: 6px; }
+  .champion > .icon { width: 26px; height: 26px; margin-top: 3px; }
+  .friend small { margin-left: -32px; }
+}

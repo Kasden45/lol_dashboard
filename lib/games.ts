@@ -1,6 +1,6 @@
 import type { Sql } from './db.ts'
 import type { Filters } from './filters.ts'
-import { isWorkedOut, type Line, type Lp, type Player, type Stat, type Values } from './stats.ts'
+import { isWorkedOut, RATIO_FIELDS, type Line, type Lp, type Player, type Stat, type Values } from './stats.ts'
 
 export const TIME_ZONE = 'Europe/Warsaw'
 
@@ -41,7 +41,7 @@ export async function readStats(sql: Sql): Promise<Stat[]> {
 
 /** Fields that the pages always need, whatever stats are shown. */
 const BASE = {
-  participant: ['kills', 'deaths', 'assists'],
+  participant: ['kills', 'deaths', 'assists', ...RATIO_FIELDS],
   challenges: ['soloKills', 'dodgeSkillShotsSmallWindow', 'buffsStolen', 'survivedSingleDigitHpCount'],
 }
 

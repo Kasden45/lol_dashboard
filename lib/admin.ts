@@ -1,6 +1,6 @@
 import type { Sql } from './db.ts'
 import { OutOfTime, RiotError, type Riot } from './riot.ts'
-import { canTotal, type Stat } from './stats.ts'
+import { canTotal, isWorkedOut, type Stat } from './stats.ts'
 import { readStats } from './games.ts'
 import { saveRanks } from './update.ts'
 import { weekStart } from './weekly.ts'
@@ -100,7 +100,7 @@ export async function saveStat(sql: Sql, stat: Omit<Stat, 'inChallenges'>) {
   if (!label || label.length > 40) throw new Problem('A stat needs a name of up to 40 characters.')
   await sql`
     update lol.stats set label = ${label}, what = ${stat.what.trim().slice(0, 200)}, low = ${stat.low}, shown = ${stat.shown}, section = ${stat.section},
-      style = case when field in ('wins', 'kda') then style else ${stat.style} end
+      style = ${isWorkedOut(stat.field) ? sql`style` : stat.style}
     where field = ${stat.field}`
 }
 
