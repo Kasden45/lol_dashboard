@@ -14,7 +14,7 @@ A League of Legends dashboard for a group of friends. It collects their Solo/Duo
 - Weekly titles and the weekly challenge are worked out live. An hour after a week ends, the next update saves its winners in `lol.winners`. The most votes decide the next challenge, unless the admin picked one.
 - Champion icons are loaded from Riot's Data Dragon by the visitor's browser. Without them, the pages still show the names.
 - Everyone can show or hide leaderboard columns. The choice is kept in a cookie in their own browser. A stat's group in the admin panel decides whether it starts out shown.
-- `/admin` adds and removes players, chooses the stats and sets season dates. Every field Riot returns for a player is stored, so a stat added later also covers past games.
+- `/admin` adds and removes players, chooses the stats and sets season dates. Every field Riot returns for a player is stored, so a stat added later also covers past games. Averages skip games where Riot leaves the field out, unless the stat has “Missing means zero” turned on.
 
 ## Set up on Vercel
 

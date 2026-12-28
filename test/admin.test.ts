@@ -5,6 +5,7 @@ import { connect, type Sql } from '../lib/db.ts'
 import { readLines, readRange, readStats } from '../lib/games.ts'
 import { migrate } from '../lib/migrate.ts'
 import { RiotError } from '../lib/riot.ts'
+import { statValue } from '../lib/stats.ts'
 import { saveMatch } from '../lib/update.ts'
 
 let sql: Sql
@@ -57,10 +58,33 @@ test('a stat added from a Riot field also covers past games', async () => {
   assert.equal(labelFor('kda3Plus'), 'Kda3 plus')
 })
 
+test('a missing count is zero where the stat says so, but not in a game without challenges', async () => {
+  const ids = new Map((await readPlayerStatus(sql)).map((player) => [`id-${player.name}`, player.id]))
+  const games = [{ teleportTakedowns: 3, earliestBaron: 1500 }, {}, undefined]
+  for (const [index, challenges] of games.entries()) {
+    const game = match(`EUN1_9${index}`, ['id-Ann'])
+    await saveMatch(sql, { ...game, info: { ...game.info, participants: game.info.participants.map((one) => ({ ...one, challenges })) } } as never, ids)
+  }
+  const values = async (field: string) => {
+    const stats = await readStats(sql)
+    const range = await readRange(sql, { period: 'week', back: 0 }, new Date('2026-12-26T12:00Z'))
+    const lines = (await readLines(sql, range, { queue: null, games: 'all' }, stats)).filter((line) => line.matchId.startsWith('EUN1_9'))
+    return [lines.map((line) => line.values[field]).sort(), statValue(stats.find((stat) => stat.field === field)!, lines, false)]
+  }
+  await addStat(sql, 'teleportTakedowns')
+  await addStat(sql, 'earliestBaron')
+  assert.deepEqual(await values('teleportTakedowns'), [[0, 3, null], 1.5])
+  assert.deepEqual(await values('earliestBaron'), [[1500, null, null], 1500])
+  const teleports = (await readStats(sql)).find((stat) => stat.field === 'teleportTakedowns')!
+  await saveStat(sql, { ...teleports, missingZero: false })
+  assert.deepEqual(await values('teleportTakedowns'), [[3, null, null], 3])
+  await sql`delete from lol.matches where id like 'EUN1_9%'`
+})
+
 test('stats keep how they are worked out, but can be renamed and hidden', async () => {
-  await saveStat(sql, { field: 'wins', label: ' Wins ', what: '', style: 'count', low: false, shown: false, section: 'lane' })
+  await saveStat(sql, { field: 'wins', label: ' Wins ', what: '', style: 'count', low: false, shown: false, section: 'lane', missingZero: true })
   const [wins] = await readStats(sql)
-  assert.deepEqual([wins.label, wins.style, wins.shown], ['Wins', 'percent', false])
+  assert.deepEqual([wins.label, wins.style, wins.shown, wins.missingZero], ['Wins', 'percent', false, false])
   await assert.rejects(saveStat(sql, { ...wins, label: ' ' }), /needs a name/)
 })
 

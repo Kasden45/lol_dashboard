@@ -162,6 +162,7 @@ export default async function Admin({ searchParams }: { searchParams: Search }) 
         <section className="panel" id="stats">
           <h2>Stats on the leaderboard</h2>
           <p>Every field Riot returns is already saved, so a stat you add also covers past games. The leaderboard starts with LP and the main stats, and everyone can turn columns on and off for themselves.</p>
+          <p>Riot leaves some fields out of some games, and averages skip those games. Turn on “Missing means zero” for things that didn’t happen in those games, such as teleport takedowns, but not for times, such as when the first Baron fell.</p>
           {notice('stats')}
           <form action={addStatAction} className="fields">
             <label>Add a Riot field
@@ -187,6 +188,7 @@ export default async function Admin({ searchParams }: { searchParams: Search }) 
                 </label>
                 <label className="tick"><input type="checkbox" name="shown" defaultChecked={stat.shown} />Show it</label>
                 <label className="tick"><input type="checkbox" name="low" defaultChecked={stat.low} />Lowest is best</label>
+                {isRiotField(stat.field) && <label className="tick"><input type="checkbox" name="missingZero" defaultChecked={stat.missingZero} />Missing means zero</label>}
                 <button type="submit">Save</button>
               </form>
               {isRiotField(stat.field) && <p className="quiet">Riot field: {stat.field}</p>}
