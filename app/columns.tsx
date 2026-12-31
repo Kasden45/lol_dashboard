@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
-import { COLUMNS_COOKIE, isOn, toggle } from '../lib/columns.ts'
+import { COLUMNS_COOKIE, isOn, setAll, toggle } from '../lib/columns.ts'
 
 type Group = { name: string; columns: { field: string; label: string; byDefault: boolean }[] }
 
@@ -21,6 +21,10 @@ export function ColumnPicker({ groups, toggled: saved }: { groups: Group[]; togg
   return (
     <details className="picker" aria-busy={loading}>
       <summary>Columns <span className="quiet">{on} of {all.length} shown</span></summary>
+      <p>
+        <button type="button" onClick={() => save(setAll(toggled, all, true))}>Select all</button>
+        <button type="button" onClick={() => save(setAll(toggled, all, false))}>Deselect all</button>
+      </p>
       <div>
         {groups.map((group) => (
           <fieldset key={group.name}>

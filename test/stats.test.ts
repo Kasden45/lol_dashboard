@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { filterLink, readFilters } from '../lib/filters.ts'
-import { isOn, toggle } from '../lib/columns.ts'
+import { isOn, setAll, toggle } from '../lib/columns.ts'
 import { duelRow, formatStat, leaderboard, picks, positionShares, standings, statValue, tally, teamGames, type Line, type Player, type Stat } from '../lib/stats.ts'
 import { timelineStats } from '../lib/timeline.ts'
 
@@ -99,6 +99,17 @@ test('toggled columns differ from their default until toggled back', () => {
   const toggled = toggle(toggle('', 'deaths'), 'goldPerMinute')
   assert.deepEqual([isOn(toggled, 'deaths', true), isOn(toggled, 'goldPerMinute', false), isOn(toggled, 'kda', true), isOn(toggled, 'pentaKills', false)], [false, true, true, false])
   assert.equal(toggle(toggle(toggled, 'deaths'), 'goldPerMinute'), '')
+})
+
+test('all columns can be turned on or off at once, leaving unlisted ones alone', () => {
+  const columns = [{ field: 'kda', byDefault: true }, { field: 'deaths', byDefault: true }, { field: 'goldPerMinute', byDefault: false }]
+  const states = (toggled: string) => columns.map(({ field, byDefault }) => isOn(toggled, field, byDefault))
+  const start = toggle(toggle('', 'deaths'), 'lp')
+  const all = setAll(start, columns, true)
+  const none = setAll(all, columns, false)
+  assert.deepEqual(states(all), [true, true, true])
+  assert.deepEqual(states(none), [false, false, false])
+  assert.deepEqual([isOn(all, 'lp', true), isOn(none, 'lp', true)], [false, false])
 })
 
 test('position shares leave out games without a position', () => {
