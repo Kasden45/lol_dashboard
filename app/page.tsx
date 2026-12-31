@@ -42,7 +42,7 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
   const byField = (field: string) => columns.find((stat) => stat.field === field)?.field
   // Until someone's LP has changed, the win rate decides the order.
   const hasLp = lp !== null && players.some((player) => (filters.who === 'everyone' || !player.friend) && lp.byPlayer.has(player.id))
-  const sort = byField(filters.sort) ?? (lpColumn && hasLp ? 'lp' : byField('wins') ?? columns[0]?.field ?? 'lp')
+  const sort = byField(filters.sort) ?? (lpColumn && hasLp ? 'lp' : byField('wins') ?? columns[0]?.field ?? (hasLp ? 'lp' : 'wins'))
   const shown = players.filter((player) => filters.who === 'everyone' || !player.friend)
   const rows = leaderboard(shown, lines, lp?.byPlayer ?? new Map(), stats, { ...filters, sort })
   const stat = stats.find((stat) => stat.field === sort)
